@@ -1001,6 +1001,35 @@
   .vol-row .vol-l { font-size: 14px; min-width: 120px; }
   .vol-row input[type=range] { flex: 1; min-width: 160px; max-width: 360px; accent-color: #E58BB0; height: 28px; }
   .vol-row .vol-n { font-family: var(--hand); font-size: 17px; min-width: 46px; text-align: right; }
+  /* 달력 페이지: 왼쪽 달력, 오른쪽 디데이 + 이달의 목표 (아이패드 가로) */
+  .cal-page .cal-inner { width: auto; left: var(--l); right: var(--r); transform: none; max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: 14px; }
+  .cal-page.s-autumn .cal-inner { left: 4%; right: 4%; }
+  .cal-left, .cal-right { min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 2px 2px 6px; }
+  .cal-top { display: flex; align-items: center; gap: 10px; }
+  .cal-page .card { margin: 0; background: rgba(255,253,247,.94); }
+  .cal-page .mcal-card { flex-shrink: 0; }
+  .cal-page .mday { min-height: clamp(50px, 7.4vh, 82px); }
+  .cal-page.s-winter .mday, .cal-page.s-summer .mday, .cal-page.s-spring .mday { min-height: clamp(42px, 5.3vh, 78px); }
+  .cal-page.s-winter .cal-top .tt-h, .cal-page.s-summer .cal-top .tt-h { font-size: 26px; }
+  .cal-page .mcal-card .week-nav { margin-bottom: 4px; }
+  .mg-card textarea { width: 100%; box-sizing: border-box; }
+  .cal-right .card { flex-shrink: 0; }
+  .mg-cnt { font-family: var(--hand); font-size: 17px; color: #C2577E; }
+  .mg-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+  .mg-it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: #FFF8EC; border: 1.5px solid #EADCC4; font-size: 14px; }
+  .mg-it img { width: 26px; height: 26px; object-fit: contain; }
+  .mg-it.done .grow { text-decoration: line-through; color: var(--ink-soft); }
+  .mg-chk { width: 28px; height: 28px; flex-shrink: 0; border-radius: 9px; padding: 0; background: #fff; border: 2px solid #4A3529; font-weight: 700; color: #fff; }
+  .mg-it.done .mg-chk { background: #8DBF6A; }
+  .mg-del { padding: 2px 8px; background: none; border: none; box-shadow: none; color: var(--ink-soft); font-size: 13px; }
+  .mg-add { display: flex; gap: 6px; }
+  .mg-add input { flex: 1; min-width: 0; }
+  .mg-chars { gap: 5px; margin-top: 6px; }
+  .mg-c { display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px 2px 3px; border-radius: 999px; font-size: 12px; background: #fff; border: 1.5px solid #E3D3BC; box-shadow: none; }
+  .mg-c img { width: 22px; height: 22px; object-fit: contain; }
+  .mg-c.on { background: var(--c-bg, #FCE1E7); border-color: #4A3529; }
+  .dd-here { background: #FFE3EC; white-space: nowrap; }
+  @media (max-aspect-ratio: 1/1) { .cal-page .cal-inner { grid-template-columns: 1fr; overflow: auto; } .cal-left, .cal-right { overflow: visible; } }
   .made-step { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 4px 0 8px; }
   .made-step b { font-size: 44px; min-width: 56px; text-align: center; }
   .made-step button { width: 54px; height: 54px; border-radius: 50%; font-size: 28px; padding: 0; background: #FFFDF7; border: 2.5px solid #4A3529; box-shadow: 0 3px 0 rgba(74,53,41,.2); }
@@ -1081,6 +1110,7 @@ function normalize(s){
       if (!c.egg) c.egg = pr ? pr.egg : 1 + (hstr(c.id) % EGG_COUNT);
       return c; }) : [],
     events: Array.isArray(s.events) ? s.events.filter(e => e && e.id && e.date) : [],
+    monthGoals: s.monthGoals && typeof s.monthGoals === "object" ? s.monthGoals : {},
     ddays: Array.isArray(s.ddays) ? s.ddays.filter(e => e && e.id && e.date && e.title) : [],
     worship: { sets: s.worship && Array.isArray(s.worship.sets) ? s.worship.sets : [], bpm: s.worship && s.worship.bpm && typeof s.worship.bpm === "object" ? s.worship.bpm : {} },
     reels: (r => ({ posts: Array.isArray(r.posts) ? r.posts : [], followers: Array.isArray(r.followers) ? r.followers : [], board: Array.isArray(r.board) ? r.board : [], weeklyTarget: r.weeklyTarget || null,
@@ -2202,8 +2232,10 @@ function viewCalendar(){
   const monthRecs = state.records.filter(r => inMonth(r.date) && days.includes(r.date));
   const total = monthRecs.reduce((a, r) => a + r.minutes, 0), activeDays = new Set(monthRecs.map(r => r.date)).size;
   const monthMade = days.filter(inMonth).reduce((a, d) => a + madeOn(d), 0);
-  return `
-  <div class="row" style="justify-content:space-between;align-items:center"><h1>달력</h1><button class="btn-sm ev-addbtn" id="ev-add">＋ 일정 추가</button></div>
+  const se = curSeason();
+  return `<div class="tt-page cal-page s-${se}" style="background-image:url(bg/tt-${se}.webp)"><div class="tt-inner cal-inner">
+  <div class="cal-left">
+  <div class="cal-top"><h1 class="tt-h">달력<img class="tt-spark" src="icons/ui-star.webp" alt=""></h1><span class="grow"></span><button class="tt-mode on" id="ev-add" style="padding:6px 14px">＋ 일정 추가</button></div>
   <div class="card mcal-card">
     <div class="week-nav">
       <button class="btn-sm" id="m-prev" aria-label="이전 달">◀</button>
@@ -2228,13 +2260,16 @@ function viewCalendar(){
       }).join("")}
     </div>
   </div>
-  ${ddCardHTML()}`;
+  </div>
+  <div class="cal-right">${ddCardHTML()}${mgCardHTML(first)}</div>
+  </div></div>`;
 }
 function bindCalendar(){
   document.getElementById("m-prev").onclick = () => { ui.monthOffset = (ui.monthOffset || 0) - 1; render(); };
   document.getElementById("m-next").onclick = () => { ui.monthOffset = (ui.monthOffset || 0) + 1; render(); };
   document.querySelectorAll("[data-mday]").forEach(b => b.onclick = () => openDayDetail(b.dataset.mday));
-  document.getElementById("dd-add").onclick = () => openDdayForm(null);
+  document.getElementById("ddy-add").onclick = () => openDdayForm(null);
+  bindMonthGoals();
   document.querySelectorAll("[data-dd-edit]").forEach(b => b.onclick = () => openDdayForm(b.dataset.ddEdit));
   document.getElementById("ev-add").onclick = () => openEventForm(null, ui.monthOffset ? ymd(monthDays(ui.monthOffset).first) : todayStr());
 }
@@ -2267,7 +2302,8 @@ function openDayDetail(date){
         ${p ? `<a class="btn-sm ws-go" href="${wsLink(p.v.id, p.t)}" target="_blank" rel="noopener">▶</a>` : `<a class="btn-sm" href="${wsSearch(sg.q)}" target="_blank" rel="noopener">🔍</a>`}</div>`; }).join("")}
     </div>`).join("");
     box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button>
-      <h2 style="margin-bottom:2px">${fmtMD(date)} (${DOW[(dd.getDay() + 6) % 7]})</h2>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-right:34px"><h2 style="margin-bottom:2px">${fmtMD(date)} (${DOW[(dd.getDay() + 6) % 7]})</h2>
+        ${(dl => dl.length ? `<button class="btn-sm dd-here" data-dd-here-edit="${dl[0].id}">⏳ ${esc(dl[0].title)} ${ddLabel(date)}</button>` : `<button class="btn-sm dd-here" id="dd-here">⏳ 이 날을 디데이로</button>`)(DDAYS().filter(x => x.date === date))}</div>
       <p class="muted">${recs.length ? `총 ${fmtDur(total)} 기록했어요` : ""}</p>
       ${dayEventsHTML(date)}
       ${(bl => bl.length ? `<div class="day-bk"><p class="hand" style="font-size:19px;margin:0 0 4px">📚 읽은 책</p>${bl.map(({ l, b }) => `<div class="bk-log">${coverHTML(b, "bk-mini")}<div class="grow"><b>${esc(b.title)}</b> <span class="muted">${[l.minutes ? fmtDur(l.minutes) : "", l.pages ? `${l.pages}쪽` : ""].filter(Boolean).join(" · ")}</span>${l.memo ? `<br><span class="bk-memo">“${esc(l.memo)}”</span>` : ""}</div></div>`).join("")}</div>` : "")(booksOn(date))}
@@ -2293,6 +2329,8 @@ function openDayDetail(date){
       ${date <= todayStr() ? `<button class="btn-block" id="dd-add" style="margin-top:14px;background:var(--sage-pale)">＋ 이 날 기록 추가</button>` : ""}`;
     box.querySelector("[data-close]").onclick = close;
     const add = box.querySelector("#dd-add"); if (add) add.onclick = () => { close(); openManualSheet(null, date); };
+    const ddh = box.querySelector("#dd-here"); if (ddh) ddh.onclick = () => { close(); openDdayForm(null, date); };
+    const dde = box.querySelector("[data-dd-here-edit]"); if (dde) dde.onclick = () => { close(); openDdayForm(dde.dataset.ddHereEdit); };
     box.querySelectorAll("[data-open-post]").forEach(el => el.onclick = () => openPostForm(el.dataset.openPost));
     box.querySelectorAll("[data-ws-set]").forEach(el => el.onclick = () => openWorship(el.dataset.wsSet));
     box.querySelectorAll("[data-ev-add]").forEach(el => el.onclick = () => openEventForm(null, el.dataset.evAdd));
@@ -4060,7 +4098,7 @@ function ddHomeHTML(){
 function ddCardHTML(){
   const t = todayStr(), list = [...ddUpcoming(), ...DDAYS().filter(x => x.date < t).sort((a, b) => a.date < b.date ? 1 : -1)];
   return `<div class="card dd-card">
-    <div class="row between"><h2 style="margin:0">⏳ 디데이</h2><button class="btn-sm" id="dd-add" style="background:var(--butter-pale)">＋ 디데이 추가</button></div>
+    <div class="row between"><h2 style="margin:0">⏳ 디데이</h2><button class="btn-sm" id="ddy-add" style="background:var(--butter-pale)">＋ 디데이 추가</button></div>
     ${list.length ? `<div class="dd-list">${list.map(x => { const c = ddChar(x), past = x.date < t;
       return `<button class="dd-row ${past ? "past" : ""}" data-dd-edit="${x.id}" style="${c ? charStyle(c) : ""}">
         ${c ? `<img src="${SP(c.id, past ? "done1" : "idle")}" alt="">` : `<span class="dd-ic">🎯</span>`}
@@ -4069,12 +4107,41 @@ function ddCardHTML(){
       : `<p class="muted" style="margin:8px 0 0">공연, 시험처럼 기다리는 날을 넣으면 홈에 며칠 남았는지 보여줘요.</p>`}
   </div>`;
 }
-function openDdayForm(id){
+/* ============ 🌟 이달의 목표 ============ */
+function mgKey(first){ return `${first.getFullYear()}-${pad(first.getMonth() + 1)}`; }
+function mgOf(key){ const M = (state.monthGoals ||= {}); return M[key] ||= { items: [], memo: "" }; }
+function mgCardHTML(first){
+  const key = mgKey(first), g = (state.monthGoals || {})[key] || { items: [], memo: "" }, done = g.items.filter(x => x.done).length;
+  return `<div class="card mg-card" data-mg="${key}">
+    <div class="row between"><h2 style="margin:0">🌟 ${first.getMonth() + 1}월의 목표</h2>${g.items.length ? `<span class="mg-cnt">${done} / ${g.items.length} 달성</span>` : ""}</div>
+    ${g.items.length ? `<div class="bar thin" style="margin:8px 0 4px"><i style="width:${done / g.items.length * 100}%;background:#E58BB0"></i></div>` : ""}
+    <div class="mg-list">${g.items.map(x => { const c = x.charId ? allChars().find(k => k.id === x.charId) : null;
+      return `<div class="mg-it ${x.done ? "done" : ""}"><button class="mg-chk" data-mg-chk="${x.id}" aria-label="달성 체크">${x.done ? "✓" : ""}</button>
+        ${c ? `<img src="${SP(c.id, x.done ? "done1" : "idle")}" alt="" title="${esc(c.skill)}">` : ""}<span class="grow">${esc(x.text)}</span><button class="mg-del" data-mg-del="${x.id}" aria-label="지우기">✕</button></div>`; }).join("")
+      || `<p class="muted" style="margin:6px 0">이번 달에 이루고 싶은 미션을 적어보세요.</p>`}</div>
+    <div class="mg-add"><input type="text" id="mg-in" maxlength="40" placeholder="예: 드럼 새 리듬 3개 익히기"><button class="btn-sm" id="mg-addbtn" style="background:var(--butter-pale)">＋</button></div>
+    <div class="row mg-chars">${allChars().map(c => `<button class="mg-c ${ui.mgChar === c.id ? "on" : ""}" data-mg-c="${c.id}" style="${charStyle(c)}" aria-label="${esc(c.skill)}"><img src="${SP(c.id, "idle")}" alt="">${esc(c.skill)}</button>`).join("")}</div>
+    <label for="mg-memo" style="margin-top:8px">✍️ 이번 달 다짐</label>
+    <textarea id="mg-memo" rows="2" maxlength="200" placeholder="이번 달 나에게 한마디">${esc(g.memo || "")}</textarea>
+  </div>`;
+}
+function bindMonthGoals(){
+  const card = document.querySelector(".mg-card"); if (!card) return;
+  const key = card.dataset.mg, inp = card.querySelector("#mg-in");
+  const add = () => { const t = inp.value.trim(); if (!t) { inp.focus(); return; } mgOf(key).items.push({ id: uid(), text: t, charId: ui.mgChar || null, done: false }); ui.mgChar = null; Store.save(); render(); setTimeout(() => { const i = document.getElementById("mg-in"); if (i) i.focus(); }, 30); };
+  card.querySelector("#mg-addbtn").onclick = add;
+  inp.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); add(); } };
+  card.querySelectorAll("[data-mg-c]").forEach(b => b.onclick = () => { ui.mgChar = ui.mgChar === b.dataset.mgC ? null : b.dataset.mgC; const v = inp.value; render(); const i = document.getElementById("mg-in"); if (i) { i.value = v; } });
+  card.querySelectorAll("[data-mg-chk]").forEach(b => b.onclick = () => { const it = mgOf(key).items.find(x => x.id === b.dataset.mgChk); it.done = !it.done; Store.save(); if (it.done) toast("🌟 목표 달성!"); render(); });
+  card.querySelectorAll("[data-mg-del]").forEach(b => b.onclick = () => { if (b.dataset.armed) { const g = mgOf(key); g.items = g.items.filter(x => x.id !== b.dataset.mgDel); Store.save(); render(); } else { b.dataset.armed = 1; b.textContent = "삭제?"; } });
+  const memo = card.querySelector("#mg-memo"); memo.onchange = () => { mgOf(key).memo = memo.value.trim(); Store.save(); };
+}
+function openDdayForm(id, presetDate){
   const x = id ? DDAYS().find(d => d.id === id) : null;
   let charId = x ? x.charId || "" : "";
   const close = openModal("", { sheet: true }), box = lastModal();
   const draw = v => {
-    v = v || { title: x ? x.title : "", date: x ? x.date : "" };
+    v = v || { title: x ? x.title : "", date: x ? x.date : (presetDate || "") };
     box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button><h2>${x ? "디데이 고치기" : "디데이 추가"}</h2>
       <label for="dd-t">무슨 날인가요?</label><input type="text" id="dd-t" maxlength="30" value="${esc(v.title)}" placeholder="예: 크리스마스 공연">
       <label>메인 스킬 <span class="muted">(선택)</span></label>
