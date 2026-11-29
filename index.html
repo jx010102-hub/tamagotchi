@@ -2477,6 +2477,8 @@ function viewSettings(){
     <label>캐릭터 목소리 <span class="muted">(말풍선이 뜰 때 뿅 + 웅얼웅얼 소리)</span></label>
     <div class="row">${[[true, "🔊 켜기"], [false, "끄기"]].map(([v, l]) => { const on = voiceOn() === v; return `<span class="chip ${on ? "on" : ""}" data-scene-voice="${v}" style="${on ? "background:var(--butter-pale)" : ""}">${l}</span>`; }).join("")}
       <button class="btn-sm" id="voice-test" style="margin-left:6px">▶ 들어보기</button></div>
+    <label>터치음 <span class="muted">(버튼·탭을 누를 때 작게 '톡')</span></label>
+    <div class="row">${[[true, "👆 켜기"], [false, "끄기"]].map(([v, l]) => { const on = tapOn() === v; return `<span class="chip ${on ? "on" : ""}" data-scene-tap="${v}" style="${on ? "background:var(--butter-pale)" : ""}">${l}</span>`; }).join("")}</div>
     <label>친구들 말풍선 <span class="muted">(앱을 열면 친구들끼리 수다를 떨어요)</span></label>
     <div class="row">${[[true, "켜기"], [false, "끄기"]].map(([v, l]) => { const on = (scenePref().talk !== false) === v; return `<span class="chip ${on ? "on" : ""}" data-scene-talk="${v}" style="${on ? "background:var(--butter-pale)" : ""}">${l}</span>`; }).join("")}</div>
     <label for="talk-api">AI 대사 서버 <span class="muted">(선택 · 비워두면 준비된 대사로 말해요)</span></label>
@@ -2510,6 +2512,7 @@ function bindSettings(){
     const n = await aiRewrite([{ id: "jp", msg: probe }]);
     msg.textContent = n ? `연결됐어요 ✓ 모찌: "${plainText(probe.t)}"` : "저장했어요. 다만 지금은 서버 응답이 없어서 준비된 대사를 써요.";
   };
+  document.querySelectorAll("[data-scene-tap]").forEach(x => x.onclick = () => { scenePref().tapSfx = x.dataset.sceneTap === "true"; Store.save(); render(); });
   document.querySelectorAll("[data-scene-voice]").forEach(x => x.onclick = () => { scenePref().voice = x.dataset.sceneVoice === "true"; Store.save(); render(); });
   const vt = document.getElementById("voice-test"); if (vt) vt.onclick = () => { sfxUnlock(); const ids = ["drum", "reels", "toon", "jp"], lines = ["둥둥! 드럼 치자!!!", "오늘 내 리본 어때?", "천재 작가 등장이야.", "…졸려. 5분만."];
     ids.forEach((id, i) => setTimeout(() => { popSfx(); setTimeout(() => babble(id, lines[i]), 90); }, 300 + i * 1500)); };
@@ -4936,6 +4939,26 @@ function babble(id, text){
     t += v.d + v.gap;
   });
 }
+/* ============ 👆 터치음: 버튼·칩·탭을 누를 때 작게 '톡' ============ */
+function tapOn(){ return scenePref().tapSfx !== false; }
+let tapLast = 0;
+function tapSfx(kind){
+  const ctx = sfxCtx(); if (!tapOn() || !ctx || ctx.state !== "running" || document.hidden) return;
+  const now = performance.now(); if (now - tapLast < 45) return; tapLast = now;
+  const t = ctx.currentTime + .005;
+  if (kind === "tab") { blip(ctx, t, 660, .06, "sine", .06); blip(ctx, t + .055, 990, .08, "sine", .055); }        // 탭 이동: 띠링
+  else if (kind === "close") blip(ctx, t, 520, .07, "sine", .055, .7);                                                // 닫기: 뚝(내려감)
+  else if (kind === "on") { blip(ctx, t, 760, .05, "triangle", .05); blip(ctx, t + .045, 1140, .06, "triangle", .045); } // 큰 버튼: 똑딱
+  else blip(ctx, t, 820, .045, "triangle", .05, 1.15);                                                               // 기본: 톡
+}
+document.addEventListener("click", e => {
+  const el = e.target.closest("button, a, .chip, [role=button], [data-mday], [data-open], [data-vday], [data-rv], label.sw, input[type=checkbox], select");
+  if (!el || el.disabled || el.closest("#splash")) return;
+  if (el.matches("[data-tab], .tabbar *")) tapSfx("tab");
+  else if (el.matches(".close-x, [data-close], #mc-close")) tapSfx("close");
+  else if (el.matches(".btn-primary, #fab, .fab")) tapSfx("on");
+  else tapSfx();
+}, true);
 function talkKey(id){ const t = ui.talk; return t.chat ? `chat:${t.chat.i}` : `${id}:${t.idx[id] || 0}`; }
 function talkHTML(c){
   const m = talkOf(c.id); if (!m) return "";
