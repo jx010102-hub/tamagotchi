@@ -2474,6 +2474,9 @@ function viewSettings(){
     <label>배경음악 <span class="muted">(시작 화면이 끝나면 흘러나와요)</span></label>
     <div class="row">${[[true, "🎵 켜기"], [false, "끄기"]].map(([v, l]) => { const on = bgmOn() === v; return `<span class="chip ${on ? "on" : ""}" data-scene-bgm="${v}" style="${on ? "background:var(--butter-pale)" : ""}">${l}</span>`; }).join("")}
       <span class="muted" style="margin-left:6px">크기</span>${[[.25, "작게"], [.5, "보통"], [.8, "크게"]].map(([v, l]) => { const on = bgmVol() === v; return `<span class="chip ${on ? "on" : ""}" data-scene-bgmvol="${v}" style="${on ? "background:var(--butter-pale)" : ""}">${l}</span>`; }).join("")}</div>
+    <label>캐릭터 목소리 <span class="muted">(말풍선이 뜰 때 뿅 + 웅얼웅얼 소리)</span></label>
+    <div class="row">${[[true, "🔊 켜기"], [false, "끄기"]].map(([v, l]) => { const on = voiceOn() === v; return `<span class="chip ${on ? "on" : ""}" data-scene-voice="${v}" style="${on ? "background:var(--butter-pale)" : ""}">${l}</span>`; }).join("")}
+      <button class="btn-sm" id="voice-test" style="margin-left:6px">▶ 들어보기</button></div>
     <label>친구들 말풍선 <span class="muted">(앱을 열면 친구들끼리 수다를 떨어요)</span></label>
     <div class="row">${[[true, "켜기"], [false, "끄기"]].map(([v, l]) => { const on = (scenePref().talk !== false) === v; return `<span class="chip ${on ? "on" : ""}" data-scene-talk="${v}" style="${on ? "background:var(--butter-pale)" : ""}">${l}</span>`; }).join("")}</div>
     <label for="talk-api">AI 대사 서버 <span class="muted">(선택 · 비워두면 준비된 대사로 말해요)</span></label>
@@ -2507,6 +2510,9 @@ function bindSettings(){
     const n = await aiRewrite([{ id: "jp", msg: probe }]);
     msg.textContent = n ? `연결됐어요 ✓ 모찌: "${plainText(probe.t)}"` : "저장했어요. 다만 지금은 서버 응답이 없어서 준비된 대사를 써요.";
   };
+  document.querySelectorAll("[data-scene-voice]").forEach(x => x.onclick = () => { scenePref().voice = x.dataset.sceneVoice === "true"; Store.save(); render(); });
+  const vt = document.getElementById("voice-test"); if (vt) vt.onclick = () => { sfxUnlock(); const ids = ["drum", "reels", "toon", "jp"], lines = ["둥둥! 드럼 치자!!!", "오늘 내 리본 어때?", "천재 작가 등장이야.", "…졸려. 5분만."];
+    ids.forEach((id, i) => setTimeout(() => { popSfx(); setTimeout(() => babble(id, lines[i]), 90); }, 300 + i * 1500)); };
   document.querySelectorAll("[data-scene-bgm]").forEach(x => x.onclick = () => { scenePref().bgm = x.dataset.sceneBgm === "true"; Store.save(); bgmOn() ? bgmPlay() : bgmStop(); render(); });
   document.querySelectorAll("[data-scene-bgmvol]").forEach(x => x.onclick = () => { scenePref().bgmVol = +x.dataset.sceneBgmvol; Store.save(); bgmApplyVol(); render(); });
   document.querySelectorAll("[data-scene-talk]").forEach(x => x.onclick = () => { scenePref().talk = x.dataset.sceneTalk === "true"; Store.save(); render(); });
@@ -4882,11 +4888,61 @@ function talkOf(id){
   if (t.chat) { const [sid, line] = t.chat.lines[t.chat.i]; return sid === id ? { t: esc(line), chat: true } : null; }
   return t.msgs[id][t.idx[id] || 0] || null;
 }
+/* ============ 🔊 캐릭터 목소리: 동물의 숲처럼 웅얼웅얼(앱이 그 자리에서 소리를 만듦) ============ */
+const VOICE = {
+  drum:  { f: 600, w: "triangle", d: .055, gap: .018, jit: .35, vol: .9 },   // 통통 튀는 높은 소리
+  reels: { f: 780, w: "sine",     d: .07,  gap: .02,  jit: .18, vol: 1 },    // 맑고 귀여운 소리
+  toon:  { f: 520, w: "triangle", d: .068, gap: .022, jit: .22, vol: .85 },  // 또랑또랑
+  jp:    { f: 320, w: "sine",     d: .095, gap: .03,  jit: .12, vol: 1 },    // 느릿하고 낮은 소리
+};
+let SFX = null;
+function voiceOn(){ return scenePref().voice !== false; }
+function sfxCtx(){
+  if (BGM.ctx) return BGM.ctx;
+  if (!SFX) { try { const AC = window.AudioContext || window.webkitAudioContext; SFX = new AC(); } catch(e) { SFX = null; } }
+  return SFX;
+}
+function sfxUnlock(){ const c = sfxCtx(); if (c && c.state !== "running") c.resume().catch(() => {}); }
+function voiceOf(id){
+  if (VOICE[id]) return VOICE[id];
+  const h = hstr(id) % 5;   // 꿈의 방 친구들은 이름으로 목소리를 정해요
+  return { f: 420 + h * 70, w: h % 2 ? "triangle" : "sine", d: .07, gap: .022, jit: .2, vol: .9 };
+}
+function blip(ctx, t, freq, dur, wave, vol, slide){
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = wave; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.linearRampToValueAtTime(freq * slide, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + .012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + dur + .02);
+}
+function popSfx(){
+  const ctx = sfxCtx(); if (!voiceOn() || !ctx || ctx.state !== "running" || document.hidden) return;
+  blip(ctx, ctx.currentTime + .01, 880, .07, "sine", .05, 1.6);
+}
+function babble(id, text){
+  const ctx = sfxCtx(); if (!voiceOn() || !ctx || ctx.state !== "running" || document.hidden) return;
+  const v = voiceOf(id), plain = String(text).replace(/<[^>]*>/g, "").replace(/&[a-z#0-9]+;/gi, "");
+  const chars = [...plain].filter(ch => /[가-힣ぁ-んァ-ン一-龯a-zA-Z0-9]/.test(ch)).slice(0, 16);
+  const end = /[!！]+\s*$/.test(plain) ? "up" : /[?？]\s*$/.test(plain) ? "ask" : "";
+  let t = ctx.currentTime + .03; const base = .07 * v.vol;
+  chars.forEach((ch, i) => {
+    const code = ch.charCodeAt(0), step = ((code * 7) % 9) - 4;   // 글자마다 같은 높이가 나오게
+    let f = v.f * Math.pow(2, step * v.jit / 4);
+    const last = i === chars.length - 1;
+    if (last && end === "up") f *= 1.35; if (last && end === "ask") f *= 1.2;
+    blip(ctx, t, f, v.d, v.w, base, last && end === "ask" ? 1.3 : null);
+    t += v.d + v.gap;
+  });
+}
 function talkKey(id){ const t = ui.talk; return t.chat ? `chat:${t.chat.i}` : `${id}:${t.idx[id] || 0}`; }
 function talkHTML(c){
   const m = talkOf(c.id); if (!m) return "";
   const t = ui.talk, key = talkKey(c.id), fresh = !t.popped.has(key), vis = talkVisible();
   const delay = fresh && t.first ? (.15 + vis.indexOf(c.id) * .45).toFixed(2) : 0;
+  // 새로 뜬 말풍선이면 '뿅' + 그 친구 목소리로 웅얼웅얼 (같은 말풍선은 한 번만)
+  if (fresh) { t.spoke ||= new Set(); if (!t.spoke.has(key)) { t.spoke.add(key); const txt = m.t, cid = c.id; setTimeout(() => { if (ui.talk === t) { popSfx(); setTimeout(() => babble(cid, txt), 90); } }, Number(delay) * 1000 + 120); } }
   const list = t.chat ? null : t.msgs[c.id], i = t.idx[c.id] || 0;
   const more = t.chat ? (t.chat.i < t.chat.lines.length - 1 ? "▸" : "✕") : list.length > 1 ? `${i + 1}/${list.length} ▸` : "✕";
   return `<div class="talk ${fresh ? "pop" : ""} ${t.chat ? "chat" : ""}" data-talk="${c.id}" data-key="${key}" style="--tk-bg:${personaOf(c.id).color};${delay ? `animation-delay:${delay}s` : ""}" role="button" aria-label="${esc(c.name)}의 말풍선, 누르면 다음">
@@ -5148,10 +5204,13 @@ function bgmStop(){ if (BGM.el) BGM.el.pause(); }
 function bgmArm(){
   if (BGM.armed) return; BGM.armed = true;
   const evs = ["touchend", "click", "keydown"];
-  const go = () => { BGM.armed = false; evs.forEach(ev => document.removeEventListener(ev, go, true)); bgmPlay(); };
+  const go = () => { BGM.armed = false; evs.forEach(ev => document.removeEventListener(ev, go, true)); bgmPlay(); sfxUnlock(); };
   evs.forEach(ev => document.addEventListener(ev, go, true));
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) bgmStop(); else if (BGM.want) bgmPlay(); });
+// 아무 터치에서나 효과음 잠금 해제(한 번만)
+["touchend", "click"].forEach(ev => document.addEventListener(ev, function un(){ sfxUnlock(); document.removeEventListener(ev, un, true); }, true));
+
 
 // 시작 화면: 모찌 채널 새 글을 확인하면서 로딩바가 차오르고, 끝나면 사라짐
 async function runSplash(){
@@ -5179,7 +5238,7 @@ async function runSplash(){
   const tap = document.createElement("img"); tap.className = "sp-tap"; tap.src = "bg/start-btn.webp"; tap.alt = "화면을 눌러 시작하기"; tap.draggable = false;
   sp.querySelector(".sp-box").appendChild(tap);
   // 아이패드는 손가락을 '뗄 때'(touchend·click)만 소리를 허락해요. 누르는 순간(pointerdown)은 안 됨
-  await new Promise(res => { let done = false; const go = () => { if (done) return; done = true; sp.removeEventListener("touchend", go); sp.removeEventListener("click", go); if (bgmOn()) bgmPlay(); res(); }; sp.addEventListener("touchend", go); sp.addEventListener("click", go); });
+  await new Promise(res => { let done = false; const go = () => { if (done) return; done = true; sp.removeEventListener("touchend", go); sp.removeEventListener("click", go); if (bgmOn()) bgmPlay(); sfxUnlock(); res(); }; sp.addEventListener("touchend", go); sp.addEventListener("click", go); });
   sp.classList.add("out"); setTimeout(() => sp.remove(), 700);
   await wait(450);
 }
