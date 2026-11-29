@@ -981,6 +981,11 @@
   @keyframes spTapIn { from { opacity: 0; transform: scale(.7); } }
   @keyframes spBlink { 50% { transform: scale(1.04); filter: drop-shadow(0 6px 16px rgba(255,170,200,.75)); } }
   @media (prefers-reduced-motion: reduce) { #splash .sp-bg, #splash .sp-fx i, #splash .sp-fx b, #splash .sp-fill { animation: none; } }
+  .made-step { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 4px 0 8px; }
+  .made-step b { font-size: 44px; min-width: 56px; text-align: center; }
+  .made-step button { width: 54px; height: 54px; border-radius: 50%; font-size: 28px; padding: 0; background: #FFFDF7; border: 2.5px solid #4A3529; box-shadow: 0 3px 0 rgba(74,53,41,.2); }
+  .made-step button.on { background: var(--c-bg, #FCE1E7); }
+  .made-step button:disabled { opacity: .35; }
 </style>
 </head>
 <body>
@@ -1037,7 +1042,7 @@ function fmtClock(ms){ const s = Math.max(0, Math.floor(ms/1000)); return `${pad
 /* ============ 상태 ============ */
 let state = emptyState();
 function emptyState(){ return { chars: {}, records: [], timer: null, plans: [], goals: [], goalLogs: [], imports: [], template: [], templateFrom: null, filledDates: [], reels: emptyReels(), worship: { sets: [], bpm: {} }, events: [], custom: [], diary: {}, books: { kakao: "", list: [], logs: [] }, mochi: { show: { ja: true, ko: false, kana: false }, read: {}, seen: null }, scene: {}, createdAt: Date.now(), updatedAt: 0 }; }
-function emptyReels(){ return { posts: [], followers: [], board: [], weeklyTarget: null }; }
+function emptyReels(){ return { posts: [], followers: [], board: [], weeklyTarget: null, made: {} }; }
 function normalize(s){
   const e = emptyState();
   if (!s || typeof s !== "object") return e;
@@ -1057,7 +1062,8 @@ function normalize(s){
       return c; }) : [],
     events: Array.isArray(s.events) ? s.events.filter(e => e && e.id && e.date) : [],
     worship: { sets: s.worship && Array.isArray(s.worship.sets) ? s.worship.sets : [], bpm: s.worship && s.worship.bpm && typeof s.worship.bpm === "object" ? s.worship.bpm : {} },
-    reels: (r => ({ posts: Array.isArray(r.posts) ? r.posts : [], followers: Array.isArray(r.followers) ? r.followers : [], board: Array.isArray(r.board) ? r.board : [], weeklyTarget: r.weeklyTarget || null }))(s.reels || {}),
+    reels: (r => ({ posts: Array.isArray(r.posts) ? r.posts : [], followers: Array.isArray(r.followers) ? r.followers : [], board: Array.isArray(r.board) ? r.board : [], weeklyTarget: r.weeklyTarget || null,
+      made: r.made && typeof r.made === "object" ? r.made : (Array.isArray(r.posts) ? r.posts.reduce((m, p) => (p.date && (m[p.date] = (m[p.date] || 0) + 1), m), {}) : {}) }))(s.reels || {}),
     createdAt: s.createdAt || e.createdAt, updatedAt: s.updatedAt || 0 };
 }
 
@@ -1257,7 +1263,8 @@ function xpOf(id){
   }
   if (isCount(c)) {
     // 횟수 목표: 목표를 채운 주마다 +100
-    const weeks = new Set([...recsOf(id).map(r => r.date), ...(id === "reels" ? R().posts.map(p => p.date) : [])].map(d => ymd(mondayOf(parseYmd(d)))));
+    if (id === "reels") xp += madeTotal() * 30;   // 릴스 1개 제작 = 30XP
+    const weeks = new Set([...recsOf(id).map(r => r.date), ...(id === "reels" ? Object.keys(madeMap()) : [])].map(d => ymd(mondayOf(parseYmd(d)))));
     weeks.forEach(w => { if (countIn(id, weekDays(parseYmd(w))) >= weeklyCountTarget(c)) xp += 100; });
   } else {
     for (const d in byDay) if (byDay[d] >= c.dailyGoal) xp += 20;
@@ -1277,11 +1284,16 @@ function stageOf(l){
 const isCount = c => c.goalType === "count";
 function weeklyCountTarget(c){ return c.id === "reels" ? rhythmTarget() : (c.weeklyCount || 1); }
 // 횟수: 릴스는 업로드 수, 나머지는 기록 횟수
-function countIn(id, days){ const set = new Set(days); return id === "reels" ? R().posts.filter(p => set.has(p.date)).length : recsOf(id).filter(r => set.has(r.date)).length; }
+function countIn(id, days){ const set = new Set(days); return id === "reels" ? days.reduce((a, d) => a + madeOn(d), 0) : recsOf(id).filter(r => set.has(r.date)).length; }
+// 릴스: 날짜별 제작 개수
+function madeMap(){ const r = state.reels; if (!r.made || typeof r.made !== "object") r.made = {}; return r.made; }
+function madeOn(d){ return madeMap()[d] || 0; }
+function madeTotal(){ return Object.values(madeMap()).reduce((a, n) => a + n, 0); }
+function setMade(d, n){ const m = madeMap(); n = Math.max(0, Math.min(20, n)); if (n) m[d] = n; else delete m[d]; Store.save(); }
 function goalNow(c, date = todayStr()){
   const monday = mondayOf(parseYmd(date)), days = weekDays(monday);
   if (isCount(c)) {
-    const n = countIn(c.id, days), t = weeklyCountTarget(c), unit = c.id === "reels" ? "업로드" : `${c.verb}`;
+    const n = countIn(c.id, days), t = weeklyCountTarget(c), unit = c.id === "reels" ? "제작" : `${c.verb}`;
     return { count: true, n, t, pct: Math.min(1, n / t), done: n >= t, today: countIn(c.id, [date]),
       label: `이번 주 ${unit} ${n} / ${t}회`, short: `${n}/${t}회`, left: n >= t ? "이번 주 목표 달성! 🎉" : `${t - n}회 남았어요`, goalText: `주당 ${t}회` };
   }
@@ -1673,7 +1685,7 @@ function showSummary(){
       <div class="grow" style="text-align:left">
         <div class="t">${esc(x.c.skill)} <b>${x.cnt ? `${x.n} / ${x.t}회` : `${fmtDur(x.mins)} / ${fmtDur(x.t)}`}</b>${x.done ? " ✓" : ""}</div>
         <div class="bar thin" style="margin-top:6px"><i style="width:${x.pct * 100}%;background:${x.c.main}"></i></div>
-        <p class="muted" style="margin-top:4px">${x.c.id === "reels" ? (x.n ? `업로드 ${x.n}개` : "이번 주엔 업로드가 없어요") : x.daysOn ? `${x.daysOn}일 했어요` : "이번 주엔 기록이 없어요"}${x.best ? ` · 가장 많이 한 날 ${fmtMD(x.best[0])} ${fmtDur(x.best[1])}` : ""}${x.prev || x.mins ? ` · 지난주 ${fmtDur(x.prev)}` : ""}</p>
+        <p class="muted" style="margin-top:4px">${x.c.id === "reels" ? (x.n ? `제작 ${x.n}개` : "이번 주엔 제작한 릴스가 없어요") : x.daysOn ? `${x.daysOn}일 했어요` : "이번 주엔 기록이 없어요"}${x.best ? ` · 가장 많이 한 날 ${fmtMD(x.best[0])} ${fmtDur(x.best[1])}` : ""}${x.prev || x.mins ? ` · 지난주 ${fmtDur(x.prev)}` : ""}</p>
       </div></div>`).join("")}
     <div class="sum-grid">
       ${(w => w.words || w.rev || w.shadow || w.lines ? `<div class="sum-box"><h3 class="sum-h">🐱 모찌 일본어</h3><p>새 낱말 <b>${w.words}</b>개 · 복습 <b>${w.rev}</b>번${w.rev ? ` <span class="muted">(정답 ${Math.round(w.ok / w.rev * 100)}%)</span>` : ""}</p><p class="muted">쉐도잉 ${w.shadow}문장 · 읽은 문장 ${w.lines} · 단어장 ${Object.keys(MC().vocab).length}개</p></div>` : "")(mcWeekStats(r.days))}
@@ -1730,10 +1742,15 @@ function openCharPopup(id){
         ? `<p class="age-line">${ag.birthday ? `🎂 오늘은 ${esc(c.skill)} ${ag.y}번째 생일이에요! · ` : "🗓 "}${esc(c.skill)} <b>${ag.label}</b> · 시작한 지 ${ag.days.toLocaleString()}일째 <span class="muted">(${c.startDate.replace(/-/g, ".")}~)</span></p>`
         : `<p class="age-line">🥚 아직 태어나지 않았어요 · 첫 ${esc(c.skill)} 기록을 남기면 태어나요</p>`; })()}
       <div class="row" style="max-width:280px;margin:8px auto 0"><div class="bar thin grow"><i style="width:${li.cur/li.need*100}%;background:${c.main}"></i></div><span class="muted">${li.cur}/${li.need} XP</span></div>
+      ${id === "reels" ? (() => { const n = madeOn(today);
+        return `<div class="big">${n ? `오늘 릴스를<br><em>${n}개</em> 만들었어요` : `오늘은 아직<br>릴스를 안 만들었어요`}</div>
+        <div class="made-step"><button id="mk-minus" aria-label="하나 빼기" ${n ? "" : "disabled"}>－</button><b class="hand">${n}</b><button id="mk-plus" class="on" aria-label="하나 더하기">＋</button></div>
+        <div class="lines"><p>🎯 ${gn.label} · ${gn.left}</p><div class="bar thin" style="margin:6px 0 4px"><i style="width:${Math.min(100, pct)}%;background:${c.main}"></i></div>
+        <p class="muted" style="font-size:12px">＋를 누르면 오늘 만든 릴스가 1개씩 늘어요 (1개 = 30XP)</p></div>`; })() : `
       <div class="big">${mins
         ? `오늘은 ${esc(josa(c.skill, "을", "를"))}<br><em>${fmtDur(mins)}</em> ${c.verb}했어요`
-        : `오늘은 아직<br>${esc(c.skill)} ${esc(josa(c.verb, "을", "를"))} 안 했어요`}</div>
-      <div class="lines">
+        : `오늘은 아직<br>${esc(c.skill)} ${esc(josa(c.verb, "을", "를"))} 안 했어요`}</div>`}
+      ${id === "reels" ? "" : `<div class="lines">
         <p>🎯 ${gn.count ? `${gn.label}` : `하루 목표 ${fmtDur(c.dailyGoal)} 중 <b>${pct}%</b>`} · ${gn.left}</p>
         <div class="bar thin" style="margin:6px 0 8px"><i style="width:${Math.min(100,pct)}%;background:${c.main}"></i></div>
         <p>📅 이번 주 ${gn.count ? `작업 시간 ${fmtDur(w)}` : `${fmtDur(w)} / ${fmtDur(c.weeklyGoal)}`}</p>
@@ -1743,8 +1760,7 @@ function openCharPopup(id){
       <div class="actions">
         ${run ? `<button class="stop" id="cp-stop">■ 끝내기</button>` : `<button class="btn-primary" id="cp-start">▶ 타이머 시작</button>`}
         <button id="cp-manual">✎ 시간 입력</button>
-      </div>
-      ${id === "reels" ? `<button class="btn-block btn-ghost" id="cp-studio" style="margin-top:10px">↗ 릴스 스튜디오 크게 보기</button>` : ""}
+      </div>`}
     </div>`;
   };
   const isBook = isBookChar(ch(id)), duo = id === "reels" || id === "drum" || id === "jp" || isBook;
@@ -1758,8 +1774,10 @@ function openCharPopup(id){
     const st = box.querySelector("#cp-start"), sp = box.querySelector("#cp-stop");
     if (st) st.onclick = () => startTimer(id, () => { box.innerHTML = draw(); bind(); floaties(box.querySelector(".hero"), "🔥"); tick(); });
     if (sp) sp.onclick = () => { close(); stopTimer(); };
-    box.querySelector("#cp-manual").onclick = () => { close(); openManualSheet(id); };
-    const studio = box.querySelector("#cp-studio"); if (studio) studio.onclick = () => { close(); ui.tab = "reels"; window.scrollTo(0, 0); render(); };
+    const mn = box.querySelector("#cp-manual"); if (mn) mn.onclick = () => { close(); openManualSheet(id); };
+    const redraw = () => { box.innerHTML = draw(); bind(); const rp = lastModal().querySelector("#reels-panel"); if (rp) { rp.innerHTML = viewReels(true); bindReels(); } render(); };
+    const pl = box.querySelector("#mk-plus"); if (pl) pl.onclick = () => { setMade(todayStr(), madeOn(todayStr()) + 1); redraw(); floaties(box.querySelector(".hero"), "🎬"); };
+    const mi = box.querySelector("#mk-minus"); if (mi) mi.onclick = () => { setMade(todayStr(), madeOn(todayStr()) - 1); redraw(); };
     if (id === "reels") bindReels();
   };
   bind();
@@ -1771,6 +1789,7 @@ function openCharPopup(id){
 
 /* ============ 타이머 ============ */
 function startTimer(id, after){
+  if (id === "reels") { openCharPopup("reels"); return; }   // 릴리는 타이머 없이 제작 개수만
   const go = () => { state.timer = { charId: id, startedAt: Date.now() }; Store.save(); render(); after && after(); };
   if (state.timer && state.timer.charId !== id) {
     const o = ch(state.timer.charId);
@@ -1818,14 +1837,15 @@ function setDur(m){ m = Math.max(0, Math.min(24*60, m)); document.getElementById
 function bindDurInput(){ document.querySelectorAll("[data-d]").forEach(b => b.onclick = () => setDur(readDur() + Number(b.dataset.d))); }
 
 function openManualSheet(id, date){
-  let sel = id || CHARS[0].id, keep = { mins: 0, date: date || todayStr(), memo: "", start: "" };
+  if (id === "reels") { openCharPopup("reels"); return; }
+  let sel = id || CHARS.find(c => c.id !== "reels").id, keep = { mins: 0, date: date || todayStr(), memo: "", start: "" };
   const close = openModal("", { sheet: true });
   const box = lastModal();
   const draw = () => {
     const c = ch(sel);
     box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button>
       <h2>시간 기록하기</h2>
-      <div class="row">${pickableChars().map(x => `<span class="chip ${x.id===sel?"on":""}" data-s="${x.id}" ${x.id===sel?`style="background:${x.bg}"`:""}><span class="dot" style="background:${x.main}"></span>${esc(x.name)} · ${esc(x.skill)}</span>`).join("")}</div>
+      <div class="row">${pickableChars().filter(x => x.id !== "reels").map(x => `<span class="chip ${x.id===sel?"on":""}" data-s="${x.id}" ${x.id===sel?`style="background:${x.bg}"`:""}><span class="dot" style="background:${x.main}"></span>${esc(x.name)} · ${esc(x.skill)}</span>`).join("")}</div>
       <label style="text-align:center">${esc(josa(c.skill, "을", "를"))} 얼마나 ${c.verb}했나요?</label>
       ${durInputHTML(keep.mins)}
       <p class="muted" style="text-align:center;margin-top:8px">${isCount(c) ? `오늘 ${fmtDur(minOn(sel, todayStr()))} · ${goalNow(c).label}` : `오늘 ${fmtDur(minOn(sel, todayStr()))} / 목표 ${fmtDur(c.dailyGoal)}`}</p>
@@ -2535,7 +2555,7 @@ function rhythmTarget(){
   if (R().weeklyTarget) return R().weeklyTarget;
   const g = state.goals.find(x => /뷰티/.test(x.name)); return g ? g.target : 2;
 }
-function postsInWeek(monday){ const days = new Set(weekDays(monday)); return R().posts.filter(p => days.has(p.date)).length; }
+function postsInWeek(monday){ return weekDays(monday).reduce((a, d) => a + madeOn(d), 0); }
 function rhythm(){
   const target = rhythmTarget(), cur = mondayOf(new Date());
   const weeks = Array.from({ length: 8 }, (_, i) => { const m = new Date(cur); m.setDate(m.getDate() - (7 - i) * 7); return { monday: ymd(m), n: postsInWeek(m) }; });
@@ -2544,10 +2564,14 @@ function rhythm(){
   const thisN = postsInWeek(cur);
   if (thisN >= target) streak++;
   for (let i = weeks.length - 2; i >= 0; i--) { if (weeks[i].n >= target) streak++; else break; }
-  const last = R().posts.reduce((m, p) => p.date > m ? p.date : m, "");
+  const last = Object.keys(madeMap()).reduce((m, d) => d > m && d <= todayStr() ? d : m, "");
   return { target, thisN, weeks, streak, sinceLast: last ? daysBetween(last, todayStr()) : null };
 }
 function followerSeries(){ return [...R().followers].sort((a, b) => a.date < b.date ? -1 : 1); }
+// 팔로워는 2주(14일)마다 한 번
+const FW_EVERY = 14;
+function followerDue(){ const l = followerSeries().slice(-1)[0]; return !l || daysBetween(l.date, todayStr()) >= FW_EVERY; }
+function followerNext(){ const l = followerSeries().slice(-1)[0]; if (!l) return todayStr(); const d = parseYmd(l.date); d.setDate(d.getDate() + FW_EVERY); return ymd(d); }
 function statsDue(p){
   const age = daysBetween(p.date, todayStr());
   if (age >= 7 && !(p.d7 && p.d7.views != null)) return "7일";
@@ -2557,11 +2581,8 @@ function statsDue(p){
 
 function viewReels(compact){
   const c = ch("reels"), rh = rhythm(), ag = ageOf(c);
-  const fs = followerSeries(), lastF = fs[fs.length - 1] || null;
-  const thisMon = ymd(mondayOf(new Date()));
-  const prevF = [...fs].reverse().find(f => f.date < thisMon) || null;
-  const weekDelta = lastF && prevF && lastF.date >= thisMon ? lastF.count - prevF.count : null;
-  const loggedThisWeek = lastF && lastF.date >= thisMon;
+  const fs = followerSeries(), lastF = fs[fs.length - 1] || null, prevF = fs[fs.length - 2] || null, firstF = fs[0] || null;
+  const fwDue = followerDue(), fwDelta = lastF && prevF ? lastF.count - prevF.count : null, fwAll = lastF && firstF && fs.length > 1 ? lastF.count - firstF.count : null;
   const posts = [...R().posts].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts);
   const due = posts.filter(statsDue);
   // 유형별 비교
@@ -2574,18 +2595,23 @@ function viewReels(compact){
   const ranked = posts.filter(p => postStats(p).views != null).sort((a, b) => postStats(b).views - postStats(a).views);
   const top = ranked[0];
 
-  // 팔로워 그래프(SVG)
+  // 팔로워 성장 그래프(SVG): 기록마다 점, 늘어난 만큼 숫자
   const chart = (() => {
-    const pts = fs.slice(-12); if (pts.length < 2) return "";
-    const W = 560, H = 140, P = 26, min = Math.min(...pts.map(x => x.count)), max = Math.max(...pts.map(x => x.count)), span = Math.max(1, max - min);
-    const X = i => P + i * (W - P * 2) / (pts.length - 1), Y = v => H - P - (v - min) / span * (H - P * 2);
+    const pts = fs.slice(-14); if (!pts.length) return "";
+    if (pts.length === 1) return `<p class="muted" style="font-size:12px;margin-top:6px">📈 기록이 2개 이상 모이면 성장 그래프가 그려져요</p>`;
+    const W = 560, H = 190, L = 44, Rr = 16, T = 22, B = 30, min0 = Math.min(...pts.map(x => x.count)), max0 = Math.max(...pts.map(x => x.count));
+    const pad = Math.max(5, Math.round((max0 - min0) * .15)), min = Math.max(0, min0 - pad), max = max0 + pad, span = Math.max(1, max - min);
+    const X = i => L + i * (W - L - Rr) / (pts.length - 1), Y = v => T + (1 - (v - min) / span) * (H - T - B);
     const d = pts.map((x, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(x.count).toFixed(1)}`).join(" ");
-    return `<svg viewBox="0 0 ${W} ${H}" class="fchart" role="img" aria-label="팔로워 변화">
-      <path d="${d} L${X(pts.length - 1)},${H - P} L${X(0)},${H - P} Z" fill="${c.bg}"/>
+    const grid = [0, .5, 1].map(f => { const v = Math.round(min + span * f); return `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#EADCC4" stroke-dasharray="4 4"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="#8C7466">${v.toLocaleString()}</text>`; }).join("");
+    const every = Math.ceil(pts.length / 7);
+    return `<svg viewBox="0 0 ${W} ${H}" class="fchart" role="img" aria-label="팔로워 성장 그래프">${grid}
+      <path d="${d} L${X(pts.length - 1)},${H - B} L${X(0)},${H - B} Z" fill="${c.bg}" opacity=".8"/>
       <path d="${d}" fill="none" stroke="${c.main}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      ${pts.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x.count)}" r="4" fill="#fff" stroke="#4A3529" stroke-width="2"/>
-        ${i === 0 || i === pts.length - 1 ? `<text x="${X(i)}" y="${Y(x.count) - 9}" text-anchor="${i ? "end" : "start"}" font-size="12" fill="#4A3529">${x.count.toLocaleString()}</text>` : ""}
-        <text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#8C7466">${parseYmd(x.date).getMonth() + 1}/${parseYmd(x.date).getDate()}</text>`).join("")}
+      ${pts.map((x, i) => { const dl = i ? x.count - pts[i - 1].count : null;
+        return `<circle cx="${X(i)}" cy="${Y(x.count)}" r="${i === pts.length - 1 ? 5.5 : 4}" fill="${i === pts.length - 1 ? c.main : "#fff"}" stroke="#4A3529" stroke-width="2"/>
+        ${dl != null ? `<text x="${X(i)}" y="${Y(x.count) - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="${dl >= 0 ? "#4F7A35" : "#B04A3E"}">${dl >= 0 ? "+" : ""}${dl.toLocaleString()}</text>` : ""}
+        ${i % every === 0 || i === pts.length - 1 ? `<text x="${X(i)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#8C7466">${parseYmd(x.date).getMonth() + 1}/${parseYmd(x.date).getDate()}</text>` : ""}`; }).join("")}
     </svg>`;
   })();
 
@@ -2600,35 +2626,20 @@ function viewReels(compact){
   <!-- 1. 업로드 리듬 -->
   <div class="card" style="${charStyle(c)}">
     <div class="row between"><h2 style="margin:0">🎵 업로드 리듬</h2><button class="btn-sm" id="rh-edit">주 ${rh.target}개 ✎</button></div>
-    <div class="rh-big"><span class="hand">${rh.thisN} / ${rh.target}</span><span class="muted">이번 주 업로드</span></div>
+    <div class="rh-big"><span class="hand">${rh.thisN} / ${rh.target}</span><span class="muted">이번 주 제작 · 오늘 ${madeOn(todayStr())}개</span></div>
     <div class="bar"><i style="width:${Math.min(100, rh.thisN / rh.target * 100)}%;background:${c.main}"></i></div>
     <div class="rh-weeks">${rh.weeks.map((w, i) => `<div class="rh-w ${w.n >= rh.target ? "hit" : ""} ${i === 7 ? "now" : ""}"><b>${w.n}</b><span>${i === 7 ? "이번 주" : `${parseYmd(w.monday).getMonth() + 1}/${parseYmd(w.monday).getDate()}`}</span></div>`).join("")}</div>
-    <p style="margin-top:10px">🔥 연속 달성 <b>${rh.streak}주</b> · ${rh.sinceLast == null ? "아직 업로드 기록이 없어요" : rh.sinceLast === 0 ? "오늘 올렸어요!" : `마지막 업로드 ${rh.sinceLast}일 전`}
+    <p style="margin-top:10px">🔥 연속 달성 <b>${rh.streak}주</b> · ${rh.sinceLast == null ? "아직 제작 기록이 없어요" : rh.sinceLast === 0 ? "오늘 만들었어요!" : `마지막 제작 ${rh.sinceLast}일 전`}
       ${rh.thisN < rh.target ? `<span class="muted"> · 이번 주 ${rh.target - rh.thisN}개 남았어요</span>` : `<span class="muted"> · 이번 주 목표 달성 🎉</span>`}</p>
   </div>
 
-  <!-- 2. 진행 보드 -->
-  <div class="card">
-    <div class="row between"><h2 style="margin:0">🗂 릴스 진행 보드</h2><button class="btn-sm" id="bd-add" style="background:var(--butter-pale)">＋ 아이디어</button></div>
-    <p class="muted" style="margin:4px 0 8px">◀ ▶로 단계를 옮겨요. 업로드로 옮기면 업로드 기록이 함께 만들어져요.</p>
-    <div class="board">${STAGES.map(st => { const cards = R().board.filter(b => b.stage === st.k && !(st.k === "done" && b.archived));
-      return `<div class="lane"><div class="lane-h">${st.label} <span class="muted">${cards.length}</span></div>
-        ${cards.map(b => `<div class="bcard">
-          <div class="bt" data-bd-edit="${b.id}">${esc(b.title)}</div>
-          ${b.type ? `<span class="cat" style="background:${c.bg}">${esc(b.type)}</span>` : ""}${b.due ? `<span class="muted" style="font-size:11px"> · ${fmtMD(b.due)}까지</span>` : ""}
-          <div class="row" style="justify-content:space-between;margin-top:6px">
-            <button class="btn-sm mv" data-bd-mv="${b.id}" data-dir="-1" ${st.k === "idea" ? "disabled" : ""} aria-label="이전 단계">◀</button>
-            ${st.k === "done" ? `<button class="btn-sm btn-ghost" data-bd-arc="${b.id}" style="font-size:11px">정리</button>` : ""}
-            ${st.k === "done" ? "" : `<button class="btn-sm mv" data-bd-mv="${b.id}" data-dir="1" aria-label="다음 단계">▶</button>`}
-          </div></div>`).join("") || `<p class="muted lane-empty">비어 있어요</p>`}
-      </div>`; }).join("")}</div>
-  </div>
-
-  <!-- 3. 팔로워 주간 기록 -->
+  <!-- 2. 팔로워 기록 (2주마다) + 성장 그래프 -->
   <div class="card" style="${charStyle(c)}">
-    <div class="row between"><h2 style="margin:0">👥 팔로워 주간 기록</h2><button class="btn-sm" id="fw-add" style="background:var(--blush-pale)">＋ 이번 주 기록</button></div>
-    ${lastF ? `<div class="rh-big"><span class="hand">${lastF.count.toLocaleString()}명</span><span class="muted">${fmtMD(lastF.date)} 기준${weekDelta != null ? ` · 이번 주 <b style="color:${weekDelta >= 0 ? "#4F7A35" : "#B04A3E"}">${weekDelta >= 0 ? "+" : ""}${weekDelta.toLocaleString()}</b>` : ""}</span></div>` : `<p class="muted" style="margin:8px 0">아직 기록이 없어요. 일주일에 한 번 팔로워 수를 적어주세요.</p>`}
-    ${!loggedThisWeek ? `<p class="review-note" style="margin:6px 0">📌 이번 주 팔로워 수를 아직 안 적었어요</p>` : ""}
+    <div class="row between"><h2 style="margin:0">👥 팔로워 성장 <span class="muted" style="font-size:13px;font-weight:400">2주마다 기록</span></h2>
+      <button class="btn-sm" id="fw-add" style="background:${fwDue ? "var(--blush-pale)" : ""}">${fwDue ? "＋ 지금 기록하기" : "✎ 마지막 기록 고치기"}</button></div>
+    ${lastF ? `<div class="rh-big"><span class="hand">${lastF.count.toLocaleString()}명</span><span class="muted">${fmtMD(lastF.date)} 기준${fwDelta != null ? ` · 지난 기록보다 <b style="color:${fwDelta >= 0 ? "#4F7A35" : "#B04A3E"}">${fwDelta >= 0 ? "+" : ""}${fwDelta.toLocaleString()}</b>` : ""}${fwAll != null && fs.length > 2 ? ` · 처음보다 <b>${fwAll >= 0 ? "+" : ""}${fwAll.toLocaleString()}</b>` : ""}</span></div>`
+      : `<p class="muted" style="margin:8px 0">아직 기록이 없어요. 2주에 한 번 팔로워 수를 적으면 성장 그래프가 그려져요.</p>`}
+    ${fwDue ? (lastF ? `<p class="review-note" style="margin:6px 0">📌 마지막 기록이 ${daysBetween(lastF.date, todayStr())}일 전이에요. 팔로워 수를 적어주세요</p>` : "") : `<p class="muted" style="margin:4px 0;font-size:13px">🗓 다음 기록: <b>${fmtMD(followerNext())}</b> (${daysBetween(todayStr(), followerNext())}일 뒤)</p>`}
     ${chart}
     ${fs.length ? `<details class="dtl-list"><summary>기록 목록</summary>${[...fs].reverse().map((f, i, arr) => { const prev = arr[i + 1]; const dlt = prev ? f.count - prev.count : null;
       return `<div class="list-item"><div class="grow">${fmtMD(f.date)}</div><span class="amt">${f.count.toLocaleString()}</span><span class="muted" style="width:60px;text-align:right">${dlt == null ? "" : (dlt >= 0 ? "+" : "") + dlt}</span><button class="btn-sm btn-danger" data-fw-del="${f.id}">✕</button></div>`; }).join("")}</details>` : ""}
@@ -2662,28 +2673,25 @@ function bindReels(){
       <div class="err" id="rh-err"></div><button class="btn-primary btn-block" id="rh-save">저장하기</button></div>`, { bare: true });
     $("rh-save").onclick = () => { const v = Math.round(Number($("rh-n").value)); if (!(v > 0)) { $("rh-err").textContent = "1 이상 넣어주세요."; return; } R().weeklyTarget = v; Store.save(); close(); render(); };
   };
-  // 보드
-  $("bd-add").onclick = () => openBoardForm(null);
-  document.querySelectorAll("[data-bd-edit]").forEach(el => el.onclick = () => openBoardForm(el.dataset.bdEdit));
-  document.querySelectorAll("[data-bd-arc]").forEach(el => el.onclick = () => { const b = R().board.find(x => x.id === el.dataset.bdArc); b.archived = true; Store.save(); render(); });
-  document.querySelectorAll("[data-bd-mv]").forEach(el => el.onclick = () => {
-    const b = R().board.find(x => x.id === el.dataset.bdMv), i = STAGES.findIndex(s => s.k === b.stage) + Number(el.dataset.dir);
-    if (i < 0 || i >= STAGES.length) return;
-    b.stage = STAGES[i].k; Store.save();
-    if (b.stage === "done" && !b.postId) { openPostForm(null, { title: b.title, type: b.type, product: b.product, hook: b.hook, boardId: b.id }); render(); return; }
-    render();
-  });
   // 팔로워
-  $("fw-add").onclick = () => openFollowerForm();
+  $("fw-add").onclick = () => openFollowerForm(!followerDue());
 
   document.querySelectorAll("[data-fw-del]").forEach(el => el.onclick = () => { if (el.dataset.armed) { R().followers = R().followers.filter(f => f.id !== el.dataset.fwDel); Store.save(); render(); } else { el.dataset.armed = 1; el.textContent = "한 번 더"; } });
   // 업로드
   $("po-add").onclick = () => openPostForm(null);
   document.querySelectorAll("[data-po-edit]").forEach(el => el.onclick = () => openPostForm(el.dataset.poEdit));
 }
-function openFollowerForm(){
+function openFollowerForm(editLast){
   const $ = id => document.getElementById(id);
     const last = followerSeries().slice(-1)[0];
+    if (editLast && last) {   // 2주가 안 지났으면 마지막 기록만 고칠 수 있어요
+      const close = openModal(`<div class="pop-c" style="text-align:left"><button class="close-x" data-close aria-label="닫기">✕</button><h2>팔로워 기록 고치기</h2>
+        <p class="muted" style="margin-bottom:6px">${fmtMD(last.date)} 기록 · 다음 기록은 ${fmtMD(followerNext())}부터</p>
+        <label for="fw-n">팔로워 수</label><input type="number" id="fw-n" min="0" inputmode="numeric" value="${last.count}">
+        <div class="err" id="fw-err"></div><button class="btn-primary btn-block" id="fw-save">고치기</button></div>`, { bare: true });
+      $("fw-save").onclick = () => { const n = Math.round(Number($("fw-n").value)); if (!(n >= 0) || $("fw-n").value === "") { $("fw-err").textContent = "팔로워 수를 넣어주세요."; return; } last.count = n; Store.save(); close(); render(); };
+      return;
+    }
     const close = openModal(`<div class="pop-c" style="text-align:left"><button class="close-x" data-close aria-label="닫기">✕</button><h2>팔로워 기록</h2>
       <div class="row"><div class="grow"><label for="fw-n">지금 팔로워 수</label><input type="number" id="fw-n" min="0" inputmode="numeric" value="${last ? last.count : ""}"></div>
       <div class="grow"><label for="fw-d">날짜</label><input type="date" id="fw-d" value="${todayStr()}" max="${todayStr()}"></div></div>
@@ -3058,7 +3066,7 @@ function nextBoardCard(){
 function reelsAlerts(){
   const out = [], thisMon = ymd(mondayOf(new Date()));
   R().posts.filter(statsDue).sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 2).forEach(p => out.push({ k: "post", id: p.id, t: `⏰ '${p.title}' ${statsDue(p)} 성과 입력` }));
-  if (!R().followers.some(f => f.date >= thisMon)) out.push({ k: "fw", t: "📌 이번 주 팔로워 수 기록하기" });
+  void thisMon; if (followerDue()) out.push({ k: "fw", t: "📌 팔로워 수 기록할 때예요 (2주마다)" });
   return out;
 }
 
@@ -3126,7 +3134,7 @@ function skillDetailHTML(c){
 function pillHTML(id){
   const c = ch(id);
   if (id === "reels") { const rh = rhythm(), idea = R().board.filter(b => b.stage === "idea").length, al = reelsAlerts().length;
-    return `<button class="rc-pill" data-card-open="reels" style="${charStyle(c)}" aria-label="릴스 진행도 열기"><img src="${SP("reels", "idle")}" alt="">🎬 ${rh.thisN}/${rh.target}${idea ? ` · 💡${idea}` : ""}${al ? ` <span class="rc-dot">${al}</span>` : ""}</button>`; }
+    void idea; return `<button class="rc-pill" data-card-open="reels" style="${charStyle(c)}" aria-label="릴스 진행도 열기"><img src="${SP("reels", "idle")}" alt="">🎬 ${rh.thisN}/${rh.target}${al ? ` <span class="rc-dot">${al}</span>` : ""}</button>`; }
   const gn = goalNow(c), run = timerOf(id), al = skillAlerts(c).length, ag = ageOf(c);
   return `<button class="rc-pill" data-card-open="${id}" style="${charStyle(c)}" aria-label="${esc(c.skill)} 진행도 열기"><img src="${SP(id, run ? "focus" : "idle")}" alt="">${c.prop} ${run ? `<span data-timer>${fmtClock(Date.now() - run.startedAt)}</span>` : !ag && !recsOf(id).length ? "🥚" : gn.short}${al ? ` <span class="rc-dot">${al}</span>` : ""}</button>`;
 }
@@ -3135,13 +3143,11 @@ function cardHTML(id){
   const c = ch(id), open = mode === "open", isR = id === "reels";
   let sum, face;
   if (isR) {
-    const rh = rhythm(), nb = nextBoardCard(), al = reelsAlerts(), icon = { idea: "💡", shoot: "🎥", edit: "✂️", done: "✅" };
-    const counts = STAGES.map(x => ({ ...x, n: R().board.filter(b => b.stage === x.k && !(x.k === "done" && b.archived)).length }));
+    const rh = rhythm(), al = reelsAlerts(), tn = madeOn(todayStr());
     face = rh.thisN >= rh.target ? "done2" : "idle";
-    sum = `<div class="row between"><span>이번 주 업로드 <b>${rh.thisN} / ${rh.target}</b></span><span class="muted">🔥 ${rh.streak}주${rh.sinceLast != null ? ` · ${rh.sinceLast === 0 ? "오늘" : rh.sinceLast + "일 전"}` : ""}</span></div>
+    sum = `<div class="row between"><span>이번 주 제작 <b>${rh.thisN} / ${rh.target}</b></span><span class="muted">🔥 ${rh.streak}주${rh.sinceLast != null ? ` · ${rh.sinceLast === 0 ? "오늘" : rh.sinceLast + "일 전"}` : ""}</span></div>
       <div class="bar thin" style="margin:5px 0 7px"><i style="width:${Math.min(100, rh.thisN / rh.target * 100)}%;background:${c.main}"></i></div>
-      <div class="rc-stages">${counts.map(x => `<span class="${x.n ? "" : "zero"}">${icon[x.k]} ${x.n}</span>`).join("")}</div>
-      ${nb ? `<p class="rc-next">▶ 다음: <b>${esc(nb.title)}</b> <span class="muted">— ${STAGES.find(x => x.k === nb.stage).label.replace(/^\S+\s/, "")}${nb.due ? ` · ${fmtMD(nb.due)}까지` : ""}</span></p>` : ""}
+      <div class="row between" style="margin-bottom:4px"><span>🎬 오늘 만든 릴스 <b>${tn}개</b></span><button class="btn-sm" data-made-plus style="background:${c.bg}">＋ 1개 만들었어요</button></div>
       ${al.map((a, i) => `<button class="rc-alert" data-rc-alert="${i}">${esc(a.t)} ›</button>`).join("")}`;
   } else { face = timerOf(id) ? "focus" : goalNow(c).done ? "done1" : "idle"; sum = skillPreviewHTML(c); }
   return `<div class="rc ${open ? "open" : ""}" data-card="${id}" style="${charStyle(c)}">
@@ -3171,6 +3177,7 @@ function bindCards(){
   const al = reelsAlerts();
   document.querySelectorAll("[data-rc-alert]").forEach(b => b.onclick = e => { e.stopPropagation(); const a = al[+b.dataset.rcAlert]; if (!a) return; a.k === "post" ? openPostForm(a.id) : openFollowerForm(); });
   document.querySelectorAll("[data-worship]").forEach(b => b.onclick = e => { e.stopPropagation(); openWorship(); });
+  document.querySelectorAll("[data-made-plus]").forEach(b => b.onclick = e => { e.stopPropagation(); setMade(todayStr(), madeOn(todayStr()) + 1); toast("🎬 오늘 만든 릴스 +1"); render(); });
   document.querySelectorAll("[data-card-act]").forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.id, act = b.dataset.cardAct;
     if (act === "timer") startTimer(id); else if (act === "stop") stopTimer(); else openManualSheet(id); });
   const det = document.getElementById("rc-detail");
@@ -4484,7 +4491,7 @@ const TALK_LINES = {
     done: ["이번 주 목표 달성~ 나 지금 언니 자랑하고 다님.", "목표 클리어! 오늘은 팩 하나 붙이고 쉬어도 됨."],
     running: ["촬영 중? 각도는 45도. 내 꿀팁이야.", "작업 중이네~ 결과물 나오면 나 먼저 보여줘."],
     stats: ["'{p}' {slot} 성과 볼 시간! 조회수 몇이야? 떨려.", "'{p}' {slot} 지났어. 숫자 확인하러 가자~"],
-    fw: ["이번 주 팔로워 수 아직 안 적었어. 몇 명 늘었나 보자~"],
+    fw: ["팔로워 수 적을 때가 됐어! 2주 동안 몇 명 늘었나 보자~"],
     board: ["'{p}' {st} 아직이야? 이러다 제품 단종되겠다.", "보드에서 '{p}' {st} 기다리는 중. 언니 손길 필요해."],
     empty: ["오늘 일정 없어? 그럼 아이디어 하나만 메모하자. 딱 하나.", "일정 없는 날이네~ 마지막 업로드가 {last}였어."],
     emptyNo: ["오늘 일정 없어? 뭐 찍고 싶은지 생각해봐. 나 모델 가능."],
@@ -4677,7 +4684,7 @@ const planKey = (id, p, base) => isMusicPlan(p) && id === "drum" && base !== "sc
 const isMusicPlan = p => !p.charId && /합주|찬양|드럼|밴드|공연/.test(p.name || "");
 function lastAgo(id){
   const today = todayStr();
-  const last = id === "reels" ? R().posts.reduce((m, p) => p.date > m && p.date <= today ? p.date : m, "") : recsOf(id).reduce((m, r) => r.date > m && r.date <= today ? r.date : m, "");
+  const last = id === "reels" ? Object.keys(madeMap()).reduce((m, d) => d > m && d <= today ? d : m, "") : recsOf(id).reduce((m, r) => r.date > m && r.date <= today ? r.date : m, "");
   if (!last) return null;
   const d = daysBetween(last, today); return d === 0 ? "오늘" : d === 1 ? "어제" : `${d}일 전`;
 }
