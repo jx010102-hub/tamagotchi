@@ -2178,7 +2178,7 @@ function viewCalendar(){
   const inMonth = d => parseYmd(d).getMonth() === mo;
   const monthRecs = state.records.filter(r => inMonth(r.date) && days.includes(r.date));
   const total = monthRecs.reduce((a, r) => a + r.minutes, 0), activeDays = new Set(monthRecs.map(r => r.date)).size;
-  const monthPosts = R().posts.filter(p => inMonth(p.date) && days.includes(p.date)).length;
+  const monthMade = days.filter(inMonth).reduce((a, d) => a + madeOn(d), 0);
   return `
   <div class="row" style="justify-content:space-between;align-items:center"><h1>달력</h1><button class="btn-sm ev-addbtn" id="ev-add">＋ 일정 추가</button></div>
   <div class="card mcal-card">
@@ -2187,18 +2187,18 @@ function viewCalendar(){
       <strong>${first.getFullYear()}년 ${mo + 1}월</strong>
       <button class="btn-sm" id="m-next" aria-label="다음 달">▶</button>
     </div>
-    <p class="muted" style="text-align:center;margin:-4px 0 10px">이번 달 ${fmtDur(total)} · 기록한 날 ${activeDays}일${monthPosts ? ` · 🎬 릴스 업로드 ${monthPosts}개` : ""}</p>
+    <p class="muted" style="text-align:center;margin:-4px 0 10px">이번 달 ${fmtDur(total)} · 기록한 날 ${activeDays}일${monthMade ? ` · 🎬 릴스 제작 ${monthMade}개` : ""}</p>
     <div class="mcal">
       ${DOW.map((d, i) => `<div class="mdow ${i >= 5 ? "wk" : ""}">${d}</div>`).join("")}
       ${days.map(d => {
         const ents = allChars().map(c => ({ c, n: minOn(c.id, d) })).filter(x => x.n > 0);
-        const ups = R().posts.filter(p => p.date === d).length, wsn = wsSetsOn(d).reduce((a, s) => a + s.songs.length, 0);
+        const ups = madeOn(d), wsn = wsSetsOn(d).reduce((a, s) => a + s.songs.length, 0);
         return `<button class="mday ${inMonth(d) ? "" : "out"} ${d === today ? "today" : ""}" data-mday="${d}" aria-label="${fmtMD(d)} 기록 보기">
           <span class="mdn">${parseYmd(d).getDate()}</span>
           ${(evs => evs.slice(0, 2).map(e => `<span class="mchip ev"><span>${e.emoji}</span><span class="mlbl">${esc(e.title)}</span></span>`).join("") + (evs.length > 2 ? `<span class="mchip ev more">+${evs.length - 2}</span>` : ""))(eventsOn(d))}
           ${(bl => bl.length ? `<span class="mchip bk"><span>📚</span><span class="mlbl">${esc(bl[0].b.title)}</span>${bl.length > 1 ? ` +${bl.length - 1}` : ""}</span>` : "")(booksOn(d))}
           ${wsn ? `<span class="mchip ws"><span>🎵</span><span class="mlbl">콘티</span> ${wsn}곡</span>` : ""}
-          ${ups ? `<span class="mchip up"><span>🎬</span><span class="mlbl">릴스 업로드</span>${ups > 1 ? ` ${ups}` : ""}</span>` : ""}
+          ${ups ? `<span class="mchip up"><span>🎬</span><span class="mlbl">릴스 제작</span> ${ups}개</span>` : ""}
           ${ents.map(x => `<span class="mchip" style="background:${x.c.bg}"><i style="background:${x.c.main}"></i><span class="mlbl">${esc(x.c.skill)} </span>${fmtShort(x.n)}</span>`).join("")}
         </button>`;
       }).join("")}
@@ -2225,7 +2225,8 @@ function openDayDetail(date){
     const ROW = 44, lanes = ttLanes(timed.map(x => ({ ...x })));
     const dd = parseYmd(date);
     const sum = allChars().map(c => ({ c, n: minOn(c.id, date) })).filter(x => x.n > 0);
-    const ups = R().posts.filter(p => p.date === date), rc = ch("reels");
+    const ups = R().posts.filter(p => p.date === date), rc = ch("reels"), made = madeOn(date);
+    const madeHTML = made ? `<div class="day-ups" style="${charStyle(rc)}"><div class="row" style="gap:8px;align-items:center"><img src="${SP("reels", "done1")}" alt="" style="width:34px;height:34px;object-fit:contain"><p class="hand" style="font-size:19px;margin:0">🎬 릴스 ${made}개 만들었어요</p></div></div>` : "";
     const upHTML = ups.length ? `<div class="day-ups" style="${charStyle(rc)}"><p class="hand" style="font-size:19px;margin:0 0 4px">🎬 릴스 업로드 ${ups.length}개</p>
       ${ups.map(p => { const st = postStats(p); return `<div class="list-item" data-open-post="${p.id}" style="cursor:pointer">
         <img src="${SP("reels", "done1")}" alt="" style="width:34px;height:34px;object-fit:contain">
@@ -2244,6 +2245,7 @@ function openDayDetail(date){
       ${dayEventsHTML(date)}
       ${(bl => bl.length ? `<div class="day-bk"><p class="hand" style="font-size:19px;margin:0 0 4px">📚 읽은 책</p>${bl.map(({ l, b }) => `<div class="bk-log">${coverHTML(b, "bk-mini")}<div class="grow"><b>${esc(b.title)}</b> <span class="muted">${[l.minutes ? fmtDur(l.minutes) : "", l.pages ? `${l.pages}쪽` : ""].filter(Boolean).join(" · ")}</span>${l.memo ? `<br><span class="bk-memo">“${esc(l.memo)}”</span>` : ""}</div></div>`).join("")}</div>` : "")(booksOn(date))}
       ${wsHTML}
+      ${madeHTML}
       ${upHTML}
       ${recs.length ? `
       <div class="row" style="margin:10px 0 4px">${sum.map(x => `<span class="dchip" style="background:${x.c.bg}"><img src="${SP(x.c.id, "idle")}" alt="">${esc(x.c.skill)} <b>${fmtDur(x.n)}</b></span>`).join("")}</div>
@@ -2260,7 +2262,7 @@ function openDayDetail(date){
       ${untimed.length ? `<p class="muted" style="margin:12px 0 2px">시간이 기록되지 않은 활동</p>` : ""}
       <div>${untimed.map(r => recRow(r)).join("")}</div>
       <details class="dtl-list"><summary>기록 목록 · 지우기</summary>${recs.map(r => recRow(r, true)).join("")}</details>`
-      : ups.length || wss.length || eventsOn(date).length || booksOn(date).length ? "" : `<div class="empty"><img src="${SP("toon", date > todayStr() ? "think" : "empty")}" alt=""><p class="muted">${date > todayStr() ? "아직 오지 않은 날이에요" : "이 날은 기록한 스킬이 없어요"}</p></div>`}
+      : made || ups.length || wss.length || eventsOn(date).length || booksOn(date).length ? "" : `<div class="empty"><img src="${SP("toon", date > todayStr() ? "think" : "empty")}" alt=""><p class="muted">${date > todayStr() ? "아직 오지 않은 날이에요" : "이 날은 기록한 스킬이 없어요"}</p></div>`}
       ${date <= todayStr() ? `<button class="btn-block" id="dd-add" style="margin-top:14px;background:var(--sage-pale)">＋ 이 날 기록 추가</button>` : ""}`;
     box.querySelector("[data-close]").onclick = close;
     const add = box.querySelector("#dd-add"); if (add) add.onclick = () => { close(); openManualSheet(null, date); };
