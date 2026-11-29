@@ -981,6 +981,22 @@
   @keyframes spTapIn { from { opacity: 0; transform: scale(.7); } }
   @keyframes spBlink { 50% { transform: scale(1.04); filter: drop-shadow(0 6px 16px rgba(255,170,200,.75)); } }
   @media (prefers-reduced-motion: reduce) { #splash .sp-bg, #splash .sp-fx i, #splash .sp-fx b, #splash .sp-fill { animation: none; } }
+  .hc-dd { display: flex; flex-direction: column; gap: 5px; margin: 8px 0 0 30px; }
+  .dd-pill { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 3px 10px 3px 4px; border-radius: 999px; background: var(--c-bg, #FFF6E2); border: 2px solid #4A3529; font-size: 13px; color: var(--ink); max-width: 260px; }
+  .dd-pill img { width: 24px; height: 24px; object-fit: contain; }
+  .dd-pill .dd-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dd-pill b { font-family: var(--hand); font-size: 16px; color: #C2577E; white-space: nowrap; }
+  .dd-pill.today { animation: ddPulse 1.6s ease-in-out infinite; }
+  @keyframes ddPulse { 50% { transform: scale(1.05); } }
+  .dd-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .dd-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 12px; border-radius: 16px; background: var(--c-bg, #FFF8EC); border: 2px solid #E3D3BC; }
+  .dd-row img { width: 40px; height: 40px; object-fit: contain; }
+  .dd-row .dd-ic { font-size: 26px; width: 40px; text-align: center; }
+  .dd-row .grow { display: flex; flex-direction: column; min-width: 0; }
+  .dd-row .muted { font-size: 12px; }
+  .dd-row .dd-n { font-family: var(--hand); font-size: 24px; color: #C2577E; white-space: nowrap; }
+  .dd-row.past { opacity: .55; }
+  .mchip.dd { background: #FFE3EC; }
   .made-step { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 4px 0 8px; }
   .made-step b { font-size: 44px; min-width: 56px; text-align: center; }
   .made-step button { width: 54px; height: 54px; border-radius: 50%; font-size: 28px; padding: 0; background: #FFFDF7; border: 2.5px solid #4A3529; box-shadow: 0 3px 0 rgba(74,53,41,.2); }
@@ -1061,6 +1077,7 @@ function normalize(s){
       if (!c.egg) c.egg = pr ? pr.egg : 1 + (hstr(c.id) % EGG_COUNT);
       return c; }) : [],
     events: Array.isArray(s.events) ? s.events.filter(e => e && e.id && e.date) : [],
+    ddays: Array.isArray(s.ddays) ? s.ddays.filter(e => e && e.id && e.date && e.title) : [],
     worship: { sets: s.worship && Array.isArray(s.worship.sets) ? s.worship.sets : [], bpm: s.worship && s.worship.bpm && typeof s.worship.bpm === "object" ? s.worship.bpm : {} },
     reels: (r => ({ posts: Array.isArray(r.posts) ? r.posts : [], followers: Array.isArray(r.followers) ? r.followers : [], board: Array.isArray(r.board) ? r.board : [], weeklyTarget: r.weeklyTarget || null,
       made: r.made && typeof r.made === "object" ? r.made : (Array.isArray(r.posts) ? r.posts.reduce((m, p) => (p.date && (m[p.date] = (m[p.date] || 0) + 1), m), {}) : {}) }))(s.reels || {}),
@@ -1489,6 +1506,7 @@ function viewHome(){
     <div class="hud-card">
       <div class="hc-title"><span class="hc-sprout">🌱</span>오늘의 성장<img class="hc-spark" src="icons/ui-star.webp" alt=""></div>
       <div class="hc-date">${fmtMD(today)} (${DOW[(new Date().getDay()+6)%7]})${total ? ` · 총 <b>${fmtDur(total)}</b>` : ""}</div>
+      ${ddHomeHTML()}
     </div>
     <div class="hud-right">
       <button class="hud-btn hud-round" id="btn-bgm" aria-label="배경음악 켜기·끄기">${bgmOn() ? "🎵" : "🔇"}</button>
@@ -1560,6 +1578,7 @@ function bindHome(){
   document.querySelectorAll("[data-char]").forEach(el => el.onclick = () => openCharPopup(el.dataset.char));
   const s = document.getElementById("stop-main"); if (s) s.onclick = stopTimer;
   document.getElementById("btn-summary").onclick = showSummary;
+  document.querySelectorAll("[data-dd-home]").forEach(b => b.onclick = () => { ui.tab = "cal"; ui.monthOffset = 0; window.scrollTo(0, 0); render(); });
   document.getElementById("btn-bgm").onclick = () => { scenePref().bgm = !bgmOn(); Store.save(); bgmOn() ? bgmPlay() : bgmStop(); render(); };
   document.getElementById("btn-talk").onclick = () => ui.talk ? hideTalk() : showTalk(true);
   bindTalk();
@@ -2197,18 +2216,22 @@ function viewCalendar(){
           <span class="mdn">${parseYmd(d).getDate()}</span>
           ${(evs => evs.slice(0, 2).map(e => `<span class="mchip ev"><span>${e.emoji}</span><span class="mlbl">${esc(e.title)}</span></span>`).join("") + (evs.length > 2 ? `<span class="mchip ev more">+${evs.length - 2}</span>` : ""))(eventsOn(d))}
           ${(bl => bl.length ? `<span class="mchip bk"><span>📚</span><span class="mlbl">${esc(bl[0].b.title)}</span>${bl.length > 1 ? ` +${bl.length - 1}` : ""}</span>` : "")(booksOn(d))}
+          ${DDAYS().filter(x => x.date === d).map(x => `<span class="mchip dd"><span>🎯</span><span class="mlbl">${esc(x.title)}</span></span>`).join("")}
           ${wsn ? `<span class="mchip ws"><span>🎵</span><span class="mlbl">콘티</span> ${wsn}곡</span>` : ""}
           ${ups ? `<span class="mchip up"><span>🎬</span><span class="mlbl">릴스 제작</span> ${ups}개</span>` : ""}
           ${ents.map(x => `<span class="mchip" style="background:${x.c.bg}"><i style="background:${x.c.main}"></i><span class="mlbl">${esc(x.c.skill)} </span>${fmtShort(x.n)}</span>`).join("")}
         </button>`;
       }).join("")}
     </div>
-  </div>`;
+  </div>
+  ${ddCardHTML()}`;
 }
 function bindCalendar(){
   document.getElementById("m-prev").onclick = () => { ui.monthOffset = (ui.monthOffset || 0) - 1; render(); };
   document.getElementById("m-next").onclick = () => { ui.monthOffset = (ui.monthOffset || 0) + 1; render(); };
   document.querySelectorAll("[data-mday]").forEach(b => b.onclick = () => openDayDetail(b.dataset.mday));
+  document.getElementById("dd-add").onclick = () => openDdayForm(null);
+  document.querySelectorAll("[data-dd-edit]").forEach(b => b.onclick = () => openDdayForm(b.dataset.ddEdit));
   document.getElementById("ev-add").onclick = () => openEventForm(null, ui.monthOffset ? ymd(monthDays(ui.monthOffset).first) : todayStr());
 }
 // 날짜를 누르면: 그날 기록한 스킬을 시간표처럼
@@ -4001,6 +4024,57 @@ function evOccurs(e, d){
 }
 function eventsOn(d){ return EVS().filter(e => evOccurs(e, d)).sort((a, b) => (a.time || "99").localeCompare(b.time || "99") || a.ts - b.ts); }
 const evTime = e => e.time ? `${e.time}${e.endTime ? `~${e.endTime}` : ""}` : "";
+
+/* ============ ⏳ 디데이 ============ */
+const DDAYS = () => (state.ddays ||= []);
+function ddLabel(d){ const n = daysBetween(todayStr(), d); return n === 0 ? "D-DAY" : n > 0 ? `D-${n}` : `D+${-n}`; }
+function ddUpcoming(){ const t = todayStr(); return DDAYS().filter(x => x.date >= t).sort((a, b) => a.date < b.date ? -1 : 1); }
+function ddChar(x){ return x.charId ? allChars().find(c => c.id === x.charId) || null : null; }
+function ddHomeHTML(){
+  const up = ddUpcoming().slice(0, 2); if (!up.length) return "";
+  return `<div class="hc-dd">${up.map(x => { const c = ddChar(x);
+    return `<button class="dd-pill ${x.date === todayStr() ? "today" : ""}" data-dd-home="${x.id}" style="${c ? charStyle(c) : ""}">${c ? `<img src="${SP(c.id, "idle")}" alt="">` : "🎯"}<span class="dd-t">${esc(x.title)}</span><b>${ddLabel(x.date)}</b></button>`; }).join("")}</div>`;
+}
+function ddCardHTML(){
+  const t = todayStr(), list = [...ddUpcoming(), ...DDAYS().filter(x => x.date < t).sort((a, b) => a.date < b.date ? 1 : -1)];
+  return `<div class="card dd-card">
+    <div class="row between"><h2 style="margin:0">⏳ 디데이</h2><button class="btn-sm" id="dd-add" style="background:var(--butter-pale)">＋ 디데이 추가</button></div>
+    ${list.length ? `<div class="dd-list">${list.map(x => { const c = ddChar(x), past = x.date < t;
+      return `<button class="dd-row ${past ? "past" : ""}" data-dd-edit="${x.id}" style="${c ? charStyle(c) : ""}">
+        ${c ? `<img src="${SP(c.id, past ? "done1" : "idle")}" alt="">` : `<span class="dd-ic">🎯</span>`}
+        <span class="grow"><b>${esc(x.title)}</b><span class="muted">${fmtMD(x.date)} (${DOW[(parseYmd(x.date).getDay() + 6) % 7]})${c ? ` · ${esc(c.name)} ${esc(c.skill)}` : ""}</span></span>
+        <span class="dd-n">${ddLabel(x.date)}</span></button>`; }).join("")}</div>`
+      : `<p class="muted" style="margin:8px 0 0">공연, 시험처럼 기다리는 날을 넣으면 홈에 며칠 남았는지 보여줘요.</p>`}
+  </div>`;
+}
+function openDdayForm(id){
+  const x = id ? DDAYS().find(d => d.id === id) : null;
+  let charId = x ? x.charId || "" : "";
+  const close = openModal("", { sheet: true }), box = lastModal();
+  const draw = v => {
+    v = v || { title: x ? x.title : "", date: x ? x.date : "" };
+    box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button><h2>${x ? "디데이 고치기" : "디데이 추가"}</h2>
+      <label for="dd-t">무슨 날인가요?</label><input type="text" id="dd-t" maxlength="30" value="${esc(v.title)}" placeholder="예: 크리스마스 공연">
+      <label>메인 스킬 <span class="muted">(선택)</span></label>
+      <div class="row">${allChars().map(c => `<span class="chip ${c.id === charId ? "on" : ""}" data-dd-c="${c.id}" style="${c.id === charId ? `background:${c.bg}` : ""}"><img src="${SP(c.id, "idle")}" alt="" style="width:22px;height:22px;object-fit:contain;vertical-align:middle"> ${esc(c.name)} · ${esc(c.skill)}</span>`).join("")}</div>
+      <label for="dd-d">날짜</label><input type="date" id="dd-d" value="${v.date}">
+      <div class="err" id="dd-err"></div>
+      <div class="row" style="margin-top:4px">${x ? `<button class="btn-danger" id="dd-del" style="border:2px solid #E5B3AA">✕ 삭제</button>` : ""}<button class="btn-primary grow" id="dd-save">저장하기</button></div>`;
+    const read = () => ({ title: box.querySelector("#dd-t").value, date: box.querySelector("#dd-d").value });
+    box.querySelector("[data-close]").onclick = close;
+    box.querySelectorAll("[data-dd-c]").forEach(b => b.onclick = () => { const k = read(); charId = charId === b.dataset.ddC ? "" : b.dataset.ddC; draw(k); });
+    const del = box.querySelector("#dd-del"); if (del) del.onclick = () => { if (del.dataset.armed) { state.ddays = DDAYS().filter(d => d.id !== x.id); Store.save(); close(); render(); } else { del.dataset.armed = 1; del.textContent = "한 번 더 누르면 삭제"; } };
+    box.querySelector("#dd-save").onclick = () => {
+      const f = read(), err = box.querySelector("#dd-err");
+      if (!f.title.trim()) { err.textContent = "무슨 날인지 적어주세요."; return; }
+      if (!f.date) { err.textContent = "날짜를 골라주세요."; return; }
+      const data = { title: f.title.trim(), date: f.date, charId: charId || null };
+      if (x) Object.assign(x, data); else DDAYS().push({ id: uid(), ...data });
+      Store.save(); close(); toast(`⏳ ${data.title} ${ddLabel(data.date)}`); render();
+    };
+  };
+  draw();
+}
 
 function openEventForm(id, presetDate){
   const old = id ? EVS().find(e => e.id === id) : null;
