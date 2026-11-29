@@ -4931,7 +4931,7 @@ async function showTalk(force, single){
   } finally { talkBusy = false; }
 }
 function armTalkHide(){ clearTimeout(talkTimer); talkTimer = setTimeout(hideTalk, ui.talk && ui.talk.chat ? 60000 : 8000); }
-function armChat(){ clearTimeout(chatTimer); chatTimer = setTimeout(() => talkNext(null), 2000); }
+function armChat(){ clearTimeout(chatTimer); chatTimer = setTimeout(() => talkNext(null), 4000); }
 // 마을에 가만히 있으면 3분마다 새 대화
 let talkIdleAt = Date.now();
 setInterval(() => {
