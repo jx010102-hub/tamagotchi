@@ -1061,6 +1061,8 @@
   .th-post { background: var(--th-bg); border-radius: 6px 18px 18px 18px; padding: 14px 16px 18px; margin-top: 4px; border: 1.5px solid rgba(74,53,41,.2); }
   .th-ph { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; margin-right: 30px; }
   .th-edit { font-size: 12px; padding: 3px 10px; background: rgba(255,255,255,.7); }
+  .th-delb { color: #B04A3E; }
+  .th-delb.armed { background: #FBD9D3; border-color: #B04A3E; }
   .th-pt { margin: 10px 0 8px; font-size: 22px; }
   .th-pb { font-size: 17px; line-height: 1.8; white-space: normal; word-break: break-word; max-height: 55vh; overflow: auto; }
   .th-col { width: 34px; height: 34px; border-radius: 50%; padding: 0; border: 2px solid #D8C8B0; box-shadow: none; }
@@ -4311,7 +4313,7 @@ function openThoughtView(id){
         <aside class="th-side"><div class="th-sh">💭 ${m}월 생각 <b>${list.length}</b></div>
           ${list.map((x, k) => { const xd = parseYmd(x.date), wk = thWeek(xd), pw = k ? thWeek(parseYmd(list[k - 1].date)) : 0; return `${wk !== pw ? `<div class="th-wk"><span>${["첫째", "둘째", "셋째", "넷째", "다섯째", "여섯째"][wk - 1]} 주 <small>${thWeekRange(xd)}</small></span></div>` : ""}<button class="th-si ${k === i ? "on" : ""}" data-th-go="${k}" style="--th-bg:${TH_COLORS[x.color || 0] || TH_COLORS[0]}"><span class="th-sd">${xd.getMonth() + 1}/${xd.getDate()}</span><span class="th-st">${esc(x.title || "제목 없음")}</span></button>`; }).join("")}</aside>
         <article class="th-post" style="--th-bg:${TH_COLORS[t.color || 0] || TH_COLORS[0]}">
-          <div class="th-ph"><span class="muted">💭 ${m}월 ${d.getDate()}일 (${DOW[(d.getDay() + 6) % 7]})${t.edited ? ` · ${fmtMD(t.edited)} 고침` : ""}</span><button class="btn-sm th-edit" id="th-edit">✎ 수정하기</button></div>
+          <div class="th-ph"><span class="muted">💭 ${m}월 ${d.getDate()}일 (${DOW[(d.getDay() + 6) % 7]})${t.edited ? ` · ${fmtMD(t.edited)} 고침` : ""}</span><span class="row" style="gap:6px"><button class="btn-sm th-edit" id="th-edit">✎ 수정하기</button><button class="btn-sm th-edit th-delb" id="th-delv">🗑 삭제하기</button></span></div>
           <h2 class="th-pt">${esc(t.title || "제목 없음")}</h2>
           <div class="th-pb">${esc(t.body || "").replace(/\n/g, "<br>") || `<span class="muted">내용이 없어요</span>`}</div>
           <div class="th-nav"><button class="tt-arrow" id="th-prev" aria-label="이전 글" ${i <= 0 ? "disabled" : ""}>◀</button><span class="muted">${i + 1} / ${list.length}</span><button class="tt-arrow" id="th-next" aria-label="다음 글" ${i >= list.length - 1 ? "disabled" : ""}>▶</button></div>
@@ -4319,6 +4321,13 @@ function openThoughtView(id){
       </div>`;
     box.querySelector("[data-close]").onclick = close;
     box.querySelector("#th-edit").onclick = () => { close(); openThoughtForm(t.id); };
+    const dv = box.querySelector("#th-delv");
+    dv.onclick = () => {
+      if (!dv.dataset.armed) { dv.dataset.armed = 1; dv.textContent = "한 번 더 누르면 삭제"; dv.classList.add("armed"); setTimeout(() => { if (document.body.contains(dv)) { delete dv.dataset.armed; dv.textContent = "🗑 삭제하기"; dv.classList.remove("armed"); } }, 3000); return; }
+      state.thoughts = TH().filter(x => x.id !== t.id); list.splice(i, 1); Store.save(); render(); toast("💭 생각을 지웠어요");
+      if (!list.length) { close(); return; }
+      i = Math.min(i, list.length - 1); draw();
+    };
     box.querySelector("#th-prev").onclick = () => go(-1);
     box.querySelector("#th-next").onclick = () => go(1);
     box.querySelectorAll("[data-th-go]").forEach(b => b.onclick = () => { i = +b.dataset.thGo; draw(); });
