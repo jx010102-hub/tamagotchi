@@ -1002,18 +1002,26 @@
   .vol-row input[type=range] { flex: 1; min-width: 160px; max-width: 360px; accent-color: #E58BB0; height: 28px; }
   .vol-row .vol-n { font-family: var(--hand); font-size: 17px; min-width: 46px; text-align: right; }
   /* 달력 페이지: 왼쪽 달력, 오른쪽 디데이 + 이달의 목표 (아이패드 가로) */
-  .cal-page .cal-inner { width: auto; left: var(--l); right: var(--r); transform: none; max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: 14px; }
+  .cal-page .cal-inner { width: auto; left: var(--l); right: var(--r); transform: none; max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px 16px; }
+  .cal-page .cal-top { grid-column: 1 / -1; }
+  /* 달력 칸이 높이를 꽉 채우고, 오른쪽은 디데이(위)·목표(아래)가 같은 높이 안에서 나눠 가짐 */
+  .cal-page .cal-left { overflow: hidden; }
+  .cal-page .mcal-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .cal-page .mcal { flex: 1; min-height: 0; grid-template-rows: auto; grid-auto-rows: minmax(0, 1fr); }
+  .cal-page .cal-right { overflow: hidden; }
+  .cal-page .cal-right .dd-card { flex: 0 1 auto; max-height: 42%; min-height: 0; display: flex; flex-direction: column; }
+  .cal-page .cal-right .dd-card .dd-list { overflow: auto; min-height: 0; }
+  .cal-page .cal-right .mg-card { flex: 1 1 auto; min-height: 0; overflow: auto; }
   .cal-page.s-autumn .cal-inner { left: 4%; right: 4%; }
   .cal-left, .cal-right { min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 2px 2px 6px; }
   .cal-top { display: flex; align-items: center; gap: 10px; }
   .cal-page .card { margin: 0; background: rgba(255,253,247,.94); }
-  .cal-page .mcal-card { flex-shrink: 0; }
-  .cal-page .mday { min-height: clamp(50px, 7.4vh, 82px); }
-  .cal-page.s-winter .mday, .cal-page.s-summer .mday, .cal-page.s-spring .mday { min-height: clamp(42px, 5.3vh, 78px); }
+  .cal-page .mday { min-height: 0; }
+
   .cal-page.s-winter .cal-top .tt-h, .cal-page.s-summer .cal-top .tt-h { font-size: 26px; }
   .cal-page .mcal-card .week-nav { margin-bottom: 4px; }
   .mg-card textarea { width: 100%; box-sizing: border-box; }
-  .cal-right .card { flex-shrink: 0; }
+
   .mg-cnt { font-family: var(--hand); font-size: 17px; color: #C2577E; }
   .mg-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
   .mg-it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: #FFF8EC; border: 1.5px solid #EADCC4; font-size: 14px; }
@@ -1029,7 +1037,7 @@
   .mg-c img { width: 22px; height: 22px; object-fit: contain; }
   .mg-c.on { background: var(--c-bg, #FCE1E7); border-color: #4A3529; }
   .dd-here { background: #FFE3EC; white-space: nowrap; }
-  @media (max-aspect-ratio: 1/1) { .cal-page .cal-inner { grid-template-columns: 1fr; overflow: auto; } .cal-left, .cal-right { overflow: visible; } }
+  @media (max-aspect-ratio: 1/1) { .cal-page .cal-inner { grid-template-columns: 1fr; grid-template-rows: none; overflow: auto; } .cal-page .cal-left, .cal-page .cal-right { overflow: visible; } .cal-page .mday { min-height: 64px; } .cal-page .cal-right .dd-card { max-height: none; } }
   .made-step { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 4px 0 8px; }
   .made-step b { font-size: 44px; min-width: 56px; text-align: center; }
   .made-step button { width: 54px; height: 54px; border-radius: 50%; font-size: 28px; padding: 0; background: #FFFDF7; border: 2.5px solid #4A3529; box-shadow: 0 3px 0 rgba(74,53,41,.2); }
@@ -1509,9 +1517,9 @@ function render(){
   app.innerHTML = ui.tab === "home" ? viewHome() : ui.tab === "tt" ? viewTimetable() : ui.tab === "cal" ? viewCalendar() : ui.tab === "dream" ? viewDream() : ui.tab === "reels" ? viewReels() : viewSettings();
   document.getElementById("nav-root").innerHTML = `<nav class="tabbar">
     ${[["home","icons/tab-home.webp","마을<span class=\"tb-sub\">(홈)</span>"],["tt","icons/tab-tt.webp","시간표"],["cal","icons/tab-cal.webp","달력"],["dream","eggs/egg-08.webp","꿈의 방"],["set","icons/tab-set.webp","설정"]].map(([k,i,l]) => `<button data-tab="${k}" class="${ui.tab===k?"on":""}"><img class="tb-i" src="${i}" alt="">${l}${k === "dream" && dreamEggs().length ? `<span class="tb-badge">${dreamEggs().length}</span>` : ""}</button>`).join("")}
-  </nav><button class="fab" id="fab" aria-label="기록하기"><span class="fab-p">＋</span><span class="fab-l">기록하기</span></button>`;
+  </nav>`;
   document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.lightEdit = false; document.body.classList.remove("light-editing"); const prevTab = ui.tab; ui.tab = b.dataset.tab; window.scrollTo(0,0); render(); if (ui.tab === "home" && prevTab !== "home" && !ui.talk) setTimeout(() => showTalk(), 700); });
-  document.getElementById("fab").onclick = () => openManualSheet();
+
   document.querySelectorAll("#modal-root .modal[data-day-detail]").forEach(m => m._redraw && m._redraw());
   const rp = document.getElementById("reels-panel");
   if (rp && ui.tab !== "reels") { const y = rp.scrollTop; rp.innerHTML = viewReels(true); bindReels(); rp.scrollTop = y; }
@@ -2245,8 +2253,8 @@ function viewCalendar(){
   const monthMade = days.filter(inMonth).reduce((a, d) => a + madeOn(d), 0);
   const se = curSeason();
   return `<div class="tt-page cal-page s-${se}" style="background-image:url(bg/tt-${se}.webp)"><div class="tt-inner cal-inner">
-  <div class="cal-left">
   <div class="cal-top"><h1 class="tt-h">달력<img class="tt-spark" src="icons/ui-star.webp" alt=""></h1><span class="grow"></span><button class="tt-mode on" id="ev-add" style="padding:6px 14px">＋ 일정 추가</button></div>
+  <div class="cal-left">
   <div class="card mcal-card">
     <div class="week-nav">
       <button class="btn-sm" id="m-prev" aria-label="이전 달">◀</button>
