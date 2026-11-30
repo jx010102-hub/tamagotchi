@@ -1035,11 +1035,17 @@
   .mr-say { margin-top: 4px; font-size: 14px; }
   .mr-sec { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: #FFF8EC; border: 1.5px solid #EADCC4; }
   .mr-li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 14px; }
-  .th-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 8px; }
+  .th-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 8px; }
   .th-note { display: flex; flex-direction: column; gap: 3px; min-height: 92px; padding: 8px 9px; border-radius: 4px 14px 14px 14px; border: 1.5px solid rgba(74,53,41,.25); box-shadow: 0 3px 0 rgba(74,53,41,.12); text-align: left; overflow: hidden; }
-  .th-note b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .th-note .th-body { font-size: 12px; color: var(--ink-soft); flex: 1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-  .th-note .th-date { font-size: 11px; color: var(--ink-soft); text-align: right; }
+  .th-note { align-items: center; justify-content: center; min-height: 84px; text-align: center; gap: 0; }
+  .th-note .th-m { font-size: 11px; color: var(--ink-soft); }
+  .th-note .th-d { font-size: 30px; line-height: 1.05; }
+  .th-note .th-w { font-size: 11px; color: var(--ink-soft); }
+  .th-post { background: var(--th-bg); border-radius: 6px 18px 18px 18px; padding: 14px 16px 18px; margin-top: 4px; border: 1.5px solid rgba(74,53,41,.2); }
+  .th-ph { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; margin-right: 30px; }
+  .th-edit { font-size: 12px; padding: 3px 10px; background: rgba(255,255,255,.7); }
+  .th-pt { margin: 10px 0 8px; font-size: 22px; }
+  .th-pb { font-size: 16px; line-height: 1.7; white-space: normal; word-break: break-word; max-height: 55vh; overflow: auto; }
   .th-col { width: 34px; height: 34px; border-radius: 50%; padding: 0; border: 2px solid #D8C8B0; box-shadow: none; }
   .th-col.on { border: 3px solid #4A3529; }
   .cal-page.s-autumn .cal-inner { left: 4%; right: 4%; }
@@ -2311,7 +2317,7 @@ function viewCalendar(){
     </div>
   </div>
   </div>
-  <div class="cal-right">${ddCardHTML()}${mgCardHTML(first)}${thCardHTML()}</div>
+  <div class="cal-right">${ddCardHTML()}${mgCardHTML(first)}${thCardHTML(first)}</div>
   </div></div>`;
 }
 function bindCalendar(){
@@ -4256,14 +4262,29 @@ function bindMonthGoals(){
 /* ============ 💭 내 생각 정리함: 바둑판 게시판 + 팝업 작성 ============ */
 const TH = () => (state.thoughts ||= []);
 const TH_COLORS = ["#FFF1C9", "#FDE1EA", "#E3F1D6", "#E2EEFB", "#EEE5FA"];
-function thCardHTML(){
-  const list = [...TH()].sort((a, b) => b.ts - a.ts);
+// 달마다 새 정리함: 보고 있는 달에 적은 생각만 보여요(지난달 생각은 그 달에 그대로 남아 있어요)
+function thCardHTML(first){
+  const key = mgKey(first), isNow = key === mgKey(new Date()), list = TH().filter(t => (t.date || "").slice(0, 7) === key).sort((a, b) => b.ts - a.ts);
   return `<div class="card th-card">
-    <div class="row between"><h2 style="margin:0">💭 내 생각 정리함</h2><button class="btn-sm" id="th-write" style="background:var(--butter-pale)">✏️ 작성하기</button></div>
-    ${list.length ? `<div class="th-grid">${list.map(t => `<button class="th-note" data-th="${t.id}" style="background:${TH_COLORS[t.color || 0] || TH_COLORS[0]}">
-        <b>${esc(t.title || "제목 없음")}</b><span class="th-body">${esc((t.body || "").slice(0, 60))}</span><span class="th-date">${fmtMD(t.date)}</span></button>`).join("")}</div>`
-      : `<p class="muted" style="margin:10px 0 2px">떠오른 생각, 깨달음, 아이디어를 메모지처럼 모아두는 곳이에요.</p>`}
+    <div class="row between"><h2 style="margin:0">💭 ${first.getMonth() + 1}월 생각 정리함</h2>${isNow ? `<button class="btn-sm" id="th-write" style="background:var(--butter-pale)">✏️ 작성하기</button>` : `<span class="muted" style="font-size:12px">지난 달 정리함</span>`}</div>
+    ${list.length ? `<div class="th-grid">${list.map(t => { const d = parseYmd(t.date);
+        return `<button class="th-note" data-th="${t.id}" style="background:${TH_COLORS[t.color || 0] || TH_COLORS[0]}" aria-label="${fmtMD(t.date)} 생각 보기">
+          <span class="th-m">${d.getMonth() + 1}월</span><b class="th-d hand">${d.getDate()}일</b><span class="th-w">${DOW[(d.getDay() + 6) % 7]}요일</span></button>`; }).join("")}</div>`
+      : `<p class="muted" style="margin:10px 0 2px">${isNow ? "떠오른 생각, 깨달음, 아이디어를 모아두는 곳이에요. 달이 바뀌면 새 정리함이 열려요." : "이 달에 적은 생각이 없어요."}</p>`}
   </div>`;
+}
+// 게시물처럼 읽기 → 작은 '수정하기'를 눌러야 고칠 수 있어요
+function openThoughtView(id){
+  const t = TH().find(x => x.id === id); if (!t) return;
+  const close = openModal("", { sheet: true }), box = lastModal(), d = parseYmd(t.date);
+  box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button>
+    <div class="th-post" style="--th-bg:${TH_COLORS[t.color || 0] || TH_COLORS[0]}">
+      <div class="th-ph"><span class="muted">💭 ${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[(d.getDay() + 6) % 7]})${t.edited ? ` · ${fmtMD(t.edited)} 고침` : ""}</span><button class="btn-sm th-edit" id="th-edit">✎ 수정하기</button></div>
+      <h2 class="th-pt">${esc(t.title || "제목 없음")}</h2>
+      <div class="th-pb">${esc(t.body || "").replace(/\n/g, "<br>") || `<span class="muted">내용이 없어요</span>`}</div>
+    </div>`;
+  box.querySelector("[data-close]").onclick = close;
+  box.querySelector("#th-edit").onclick = () => { close(); openThoughtForm(t.id); };
 }
 function openThoughtForm(id){
   const t = id ? TH().find(x => x.id === id) : null; let color = t ? t.color || 0 : Math.floor(Math.random() * TH_COLORS.length);
@@ -4293,7 +4314,7 @@ function openThoughtForm(id){
 }
 function bindThoughts(){
   const w = document.getElementById("th-write"); if (w) w.onclick = () => openThoughtForm(null);
-  document.querySelectorAll("[data-th]").forEach(b => b.onclick = () => openThoughtForm(b.dataset.th));
+  document.querySelectorAll("[data-th]").forEach(b => b.onclick = () => openThoughtView(b.dataset.th));
 }
 function openDdayForm(id, presetDate){
   const x = id ? DDAYS().find(d => d.id === id) : null;
