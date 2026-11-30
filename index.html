@@ -1047,6 +1047,9 @@
   .th-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; margin-top: 4px; }
   .th-side { overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; border-right: 2px dashed #EADCC4; }
   .th-sh { font-family: var(--hand); font-size: 18px; margin: 2px 0 4px; }
+  .th-wk { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 12px; font-weight: 700; color: #B07C5E; }
+  .th-wk::after { content: ""; flex: 1; border-top: 2px solid #EADCC4; }
+  .th-wk small { font-weight: 400; color: var(--ink-soft); }
   .th-si { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 7px 10px; border-radius: 12px; background: #FFFDF7; border: 1.5px solid #EADCC4; box-shadow: none; text-align: left; }
   .th-si .th-sd { font-size: 11px; color: var(--ink-soft); }
   .th-si .th-st { font-size: 14px; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4289,6 +4292,12 @@ function thCardHTML(first){
   </div>`;
 }
 // 게시물처럼 읽기 → 작은 '수정하기'를 눌러야 고칠 수 있어요
+// 그 달의 몇째 주인지 (월요일 시작)
+function thWeek(d){ const off = (new Date(d.getFullYear(), d.getMonth(), 1).getDay() + 6) % 7; return Math.floor((d.getDate() - 1 + off) / 7) + 1; }
+// 그 주의 이 달 안 날짜 범위 (예: 11/23~29)
+function thWeekRange(d){ const mo = mondayOf(d), last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  const a = mo.getMonth() === d.getMonth() ? mo : new Date(d.getFullYear(), d.getMonth(), 1), e0 = new Date(mo); e0.setDate(e0.getDate() + 6); const e = e0 > last ? last : e0;
+  return a.getDate() === e.getDate() ? `${d.getMonth() + 1}/${a.getDate()}` : `${d.getMonth() + 1}/${a.getDate()}~${e.getDate()}`; }
 function openThoughtView(id){
   const t0 = TH().find(x => x.id === id); if (!t0) return;
   // 같은 달 생각들을 최신순으로: 옆 목록에서 고르거나 ◀ ▶ · 옆으로 밀어서 넘겨요
@@ -4300,7 +4309,7 @@ function openThoughtView(id){
     box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button>
       <div class="th-wrap">
         <aside class="th-side"><div class="th-sh">💭 ${m}월 생각 <b>${list.length}</b></div>
-          ${list.map((x, k) => { const xd = parseYmd(x.date); return `<button class="th-si ${k === i ? "on" : ""}" data-th-go="${k}" style="--th-bg:${TH_COLORS[x.color || 0] || TH_COLORS[0]}"><span class="th-sd">${xd.getMonth() + 1}/${xd.getDate()}</span><span class="th-st">${esc(x.title || "제목 없음")}</span></button>`; }).join("")}</aside>
+          ${list.map((x, k) => { const xd = parseYmd(x.date), wk = thWeek(xd), pw = k ? thWeek(parseYmd(list[k - 1].date)) : 0; return `${wk !== pw ? `<div class="th-wk"><span>${["첫째", "둘째", "셋째", "넷째", "다섯째", "여섯째"][wk - 1]} 주 <small>${thWeekRange(xd)}</small></span></div>` : ""}<button class="th-si ${k === i ? "on" : ""}" data-th-go="${k}" style="--th-bg:${TH_COLORS[x.color || 0] || TH_COLORS[0]}"><span class="th-sd">${xd.getMonth() + 1}/${xd.getDate()}</span><span class="th-st">${esc(x.title || "제목 없음")}</span></button>`; }).join("")}</aside>
         <article class="th-post" style="--th-bg:${TH_COLORS[t.color || 0] || TH_COLORS[0]}">
           <div class="th-ph"><span class="muted">💭 ${m}월 ${d.getDate()}일 (${DOW[(d.getDay() + 6) % 7]})${t.edited ? ` · ${fmtMD(t.edited)} 고침` : ""}</span><button class="btn-sm th-edit" id="th-edit">✎ 수정하기</button></div>
           <h2 class="th-pt">${esc(t.title || "제목 없음")}</h2>
