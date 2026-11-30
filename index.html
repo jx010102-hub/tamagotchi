@@ -1302,11 +1302,18 @@ function withTimeout(p, ms){ return Promise.race([p, new Promise((_, r) => setTi
 
 /* ============ 계산 ============ */
 function recsOf(id){ return state.records.filter(r => r.charId === id); }
+// 📚 북북이: 시간을 안 적은 독서 기록(완독 포함)도 '오늘 읽음'으로 쳐요
+function isBookId(id){ const c = state.custom && state.custom.find ? (state.custom.find(x => x.id === id) || null) : null; return !!(c && (c.sheet === "owl" || c.skill === "독서")) || (ch(id) && (ch(id).sheet === "owl" || ch(id).skill === "독서")); }
+function bookLogsNoMin(id){ return isBookId(id) && state.books ? state.books.logs.filter(l => !l.recId) : []; }
+function bookReadOn(id, date){ return isBookId(id) && state.books ? state.books.logs.filter(l => l.date === date) : []; }
 function minOn(id, date){ return recsOf(id).filter(r => r.date === date).reduce((a,r) => a + r.minutes, 0); }
 function minWeek(id, monday){ const days = new Set(weekDays(monday)); return recsOf(id).filter(r => days.has(r.date)).reduce((a,r) => a + r.minutes, 0); }
 // 경험치: 1분 = 1XP / 하루 목표 달성일 +20 / 주간 목표 달성 주 +100
 function xpOf(id){
   const c = ch(id); let xp = 0; const byDay = {}, byWeek = {};
+  if (isBookId(id) && state.books) {   // 📚 시간 없이 남긴 독서 기록 1번 = 20XP, 완독한 책 1권 = 100XP
+    xp += bookLogsNoMin(id).length * 20 + state.books.list.filter(b => b.status === "done" && b.finished).length * 100;
+  }
   for (const r of recsOf(id)) {
     xp += r.minutes;
     byDay[r.date] = (byDay[r.date] || 0) + r.minutes;
@@ -1335,7 +1342,7 @@ function stageOf(l){
 const isCount = c => c.goalType === "count";
 function weeklyCountTarget(c){ return c.id === "reels" ? rhythmTarget() : (c.weeklyCount || 1); }
 // 횟수: 릴스는 업로드 수, 나머지는 기록 횟수
-function countIn(id, days){ const set = new Set(days); return id === "reels" ? days.reduce((a, d) => a + madeOn(d), 0) : recsOf(id).filter(r => set.has(r.date)).length; }
+function countIn(id, days){ const set = new Set(days); return id === "reels" ? days.reduce((a, d) => a + madeOn(d), 0) : recsOf(id).filter(r => set.has(r.date)).length + bookLogsNoMin(id).filter(l => set.has(l.date)).length; }
 // 릴스: 날짜별 제작 개수
 function madeMap(){ const r = state.reels; if (!r.made || typeof r.made !== "object") r.made = {}; return r.made; }
 function madeOn(d){ return madeMap()[d] || 0; }
@@ -1348,7 +1355,9 @@ function goalNow(c, date = todayStr()){
     return { count: true, n, t, pct: Math.min(1, n / t), done: n >= t, today: countIn(c.id, [date]),
       label: `이번 주 ${unit} ${n} / ${t}회`, short: `${n}/${t}회`, left: n >= t ? "이번 주 목표 달성! 🎉" : `${t - n}회 남았어요`, goalText: `주당 ${t}회` };
   }
-  const m = minOn(c.id, date);
+  const m = minOn(c.id, date), br = bookReadOn(c.id, date);
+  if (br.length && m < c.dailyGoal) { const fin = br.some(l => { const b = state.books.list.find(x => x.id === l.bookId); return b && b.finished === date; });
+    return { count: false, n: m, t: c.dailyGoal, pct: 1, done: true, today: m, label: fin ? "오늘 한 권 완독! 📚🎉" : `오늘 📚 ${br.length}번 읽었어요`, short: m ? fmtDur(m) : "📚 읽음", left: "오늘 독서 완료! 🎉", goalText: `하루 ${fmtDur(c.dailyGoal)}` }; }
   return { count: false, n: m, t: c.dailyGoal, pct: Math.min(1, m / c.dailyGoal), done: m >= c.dailyGoal, today: m,
     label: `오늘 ${fmtDur(m)} / ${fmtDur(c.dailyGoal)}`, short: fmtDur(m), left: m >= c.dailyGoal ? "달성! 🎉" : `${fmtDur(c.dailyGoal - m)} 남았어요`, goalText: `하루 ${fmtDur(c.dailyGoal)}` };
 }
@@ -1371,11 +1380,11 @@ function ageOf(c, today = todayStr()){
 /* 캐릭터 기분 → 포즈 */
 function moodOf(id){
   const c = ch(id), today = todayStr(), hour = new Date().getHours();
-  const recs = recsOf(id), t = minOn(id, today);
-  const last = recs.reduce((m, r) => r.date > m ? r.date : m, "");
+  const recs = recsOf(id), t = minOn(id, today) + (bookReadOn(id, today).length ? 1 : 0);
+  const last = [...recs.map(r => r.date), ...bookReadOn(id, "").concat(isBookId(id) && state.books ? state.books.logs : []).map(l => l.date)].reduce((m, d) => d > m ? d : m, "");
   const gap = last ? daysBetween(last, today) : null;
   if (timerOf(id)) return { pose: "focus", text: "집중하는 중… 🔥" };
-  if (!recs.length) return { pose: "hi", text: `같이 ${c.skill} ${c.verb} 시작해볼까?` };
+  if (!recs.length && !t && !last) return { pose: "hi", text: `같이 ${c.skill} ${c.verb} 시작해볼까?` };
   const gn = goalNow(c);
   if (gn.count ? gn.done && t > 0 : gn.done) return { pose: pick(["done1","done2","done3"]), text: gn.count ? "이번 주 목표 달성! 최고야 ✨" : "오늘 목표 달성! 최고야 ✨" };
   if (gn.count && gn.done) return { pose: "done2", text: `이번 주 ${gn.t}회 다 했어! 🎉` };
@@ -1800,9 +1809,11 @@ function openCharPopup(id){
         <div class="made-step"><button id="mk-minus" aria-label="하나 빼기" ${n ? "" : "disabled"}>－</button><b class="hand">${n}</b><button id="mk-plus" class="on" aria-label="하나 더하기">＋</button></div>
         <div class="lines"><p>🎯 ${gn.label} · ${gn.left}</p><div class="bar thin" style="margin:6px 0 4px"><i style="width:${Math.min(100, pct)}%;background:${c.main}"></i></div>
         <p class="muted" style="font-size:12px">＋를 누르면 오늘 만든 릴스가 1개씩 늘어요 (1개 = 30XP)</p></div>`; })() : `
-      <div class="big">${mins
-        ? `오늘은 ${esc(josa(c.skill, "을", "를"))}<br><em>${fmtDur(mins)}</em> ${c.verb}했어요`
-        : `오늘은 아직<br>${esc(c.skill)} ${esc(josa(c.verb, "을", "를"))} 안 했어요`}</div>`}
+      <div class="big">${(br => { const fin = br.map(l => state.books.list.find(b => b.id === l.bookId)).filter(b => b && b.finished === today);
+          return fin.length ? `오늘 <em>${esc(fin[0].title)}</em><br>완독했어요! 🎉`
+            : mins ? `오늘은 ${esc(josa(c.skill, "을", "를"))}<br><em>${fmtDur(mins)}</em> ${c.verb}했어요`
+            : br.length ? `오늘 📚 책을<br><em>${br.length}번</em> 읽었어요`
+            : `오늘은 아직<br>${esc(c.skill)} ${esc(josa(c.verb, "을", "를"))} 안 했어요`; })(bookReadOn(id, today))}</div>`}
       ${id === "reels" ? "" : `<div class="lines">
         <p>🎯 ${gn.count ? `${gn.label}` : `하루 목표 ${fmtDur(c.dailyGoal)} 중 <b>${pct}%</b>`} · ${gn.left}</p>
         <div class="bar thin" style="margin:6px 0 8px"><i style="width:${Math.min(100,pct)}%;background:${c.main}"></i></div>
@@ -3630,7 +3641,9 @@ function mountBooks(box, opts = {}){
       ${logs.map(l => `<div class="bk-li"><b>${fmtMD(l.date)}</b> <span class="muted">${[l.minutes ? fmtDur(l.minutes) : "", l.pages ? `${l.pages}쪽` : ""].filter(Boolean).join(" · ")}</span>${l.memo ? `<br>“${esc(l.memo)}”` : ""}</div>`).join("")}
       <div class="row" style="margin-top:12px"><button class="btn-ghost" id="bb-del" style="color:#C4473A">책장에서 빼기</button><button class="btn-primary grow" id="bb-read">📖 오늘 읽기 기록</button></div>`;
       m.querySelector("[data-close]").onclick = cl;
-      m.querySelectorAll("[data-st]").forEach(x => x.onclick = () => { b.status = x.dataset.st; if (b.status === "done" && !b.finished) b.finished = todayStr(); Store.save(); dr(); draw(); });
+      m.querySelectorAll("[data-st]").forEach(x => x.onclick = () => { b.status = x.dataset.st;
+        if (b.status === "done" && !b.finished) { b.finished = todayStr(); if (!BK().logs.some(l => l.bookId === b.id && l.date === todayStr())) BK().logs.push({ id: uid(), bookId: b.id, date: todayStr(), minutes: 0, pages: 0, memo: "완독", recId: null, ts: Date.now() }); toast(`🎉 '${esc(b.title)}' 완독! +100XP`); }
+        Store.save(); dr(); draw(); if (opts.onChange) opts.onChange(); render(); });
       m.querySelector("#bb-read").onclick = () => { cl(); tab = "today"; picked = { ...b, own: b.id, status: b.status === "want" ? "reading" : b.status }; draw(); };
       m.querySelector("#bb-del").onclick = () => { if (!confirm(`'${b.title}'을(를) 책장에서 뺄까요? (읽은 기록 ${logs.length}개도 함께)`)) return; BK().list = BK().list.filter(x => x.id !== b.id); BK().logs = BK().logs.filter(x => x.bookId !== b.id); Store.save(); cl(); draw(); };
     }; dr();
@@ -3683,7 +3696,7 @@ function mountBooks(box, opts = {}){
       }
       Store.save(); picked = null; results = null; q = ""; msg = p.status === "want" ? "책장에 꽂았어요 🔖" : "";
       if (opts.onChange) opts.onChange();
-      draw(); if (!p.minutes || p.status === "want") toast(p.status === "want" ? `🔖 '${esc(p.title)}' 읽고 싶은 책에 꽂았어요` : `📚 '${esc(p.title)}' 기록했어요`);
+      draw(); render(); if (!p.minutes || p.status === "want") toast(p.status === "want" ? `🔖 '${esc(p.title)}' 읽고 싶은 책에 꽂았어요` : p.status === "done" ? `🎉 '${esc(p.title)}' 완독 기록! +${b.finished === today ? 120 : 20}XP` : `📚 '${esc(p.title)}' 기록했어요 +20XP`);
     };
   };
   draw();
