@@ -1009,9 +1009,39 @@
   .cal-page .mcal-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .cal-page .mcal { flex: 1; min-height: 0; grid-template-rows: auto; grid-auto-rows: minmax(0, 1fr); }
   .cal-page .cal-right { overflow: hidden; }
-  .cal-page .cal-right .dd-card { flex: 0 1 auto; max-height: 42%; min-height: 0; display: flex; flex-direction: column; }
+  .cal-page .cal-right .dd-card { flex: 0 1 auto; max-height: 30%; min-height: 0; display: flex; flex-direction: column; }
+  .cal-page .cal-right .th-card { flex: 2 1 0; min-height: 0; overflow: auto; }
   .cal-page .cal-right .dd-card .dd-list { overflow: auto; min-height: 0; }
-  .cal-page .cal-right .mg-card { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .cal-page .cal-right .mg-card { flex: 3 1 0; min-height: 0; overflow: auto; }
+  .cal-page .cal-right .dd-card { padding-bottom: 10px; }
+  #gf-n, #th-b, #mr-good, #mr-bad { width: 100%; box-sizing: border-box; }
+  .mg-table { margin-top: 8px; border: 2px solid #E3D3BC; border-radius: 12px; overflow: hidden; background: #fff; font-size: 13.5px; }
+  .mg-tr { display: grid; grid-template-columns: 34px 36px minmax(0, 1fr) 40px 44px; align-items: center; gap: 4px; padding: 5px 6px; border-top: 1px solid #F0E6D6; cursor: pointer; }
+  .mg-tr > span { min-width: 0; text-align: center; }
+  .mg-tr .mg-tx { text-align: left; overflow: hidden; }
+  .mg-tr .mg-tx small { display: block; font-size: 11px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mg-tr img { width: 26px; height: 26px; object-fit: contain; vertical-align: middle; }
+  .mg-th { background: #FBF3E4; font-size: 11.5px; font-weight: 700; color: var(--ink-soft); border-top: none; cursor: default; }
+  .mg-tr:not(.mg-th):active { background: #FFF8EC; }
+  .mg-tr.done .mg-tx { text-decoration: line-through; color: var(--ink-soft); }
+  .mg-no { font-family: var(--hand); color: var(--ink-soft); }
+  .mg-carry { font-style: normal; font-size: 10.5px; padding: 0 5px; border-radius: 6px; background: #FFE3EC; color: #C2577E; }
+  .mg-rv { display: block; width: 100%; margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #FFF1C9; border: 2px dashed #E8B94E; font-size: 14px; font-weight: 700; color: var(--ink); text-align: left; box-shadow: none; }
+  .mg-rv.done { background: #EEF6E6; border-color: #A9CC8A; font-weight: 400; }
+  .mg-donebox { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; }
+  .mr-top { display: flex; gap: 14px; align-items: center; margin: 6px 0 10px; }
+  .mr-top img { width: 90px; height: 90px; object-fit: contain; }
+  .mr-pct { font-size: 44px; line-height: 1; color: #C2577E; }
+  .mr-say { margin-top: 4px; font-size: 14px; }
+  .mr-sec { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: #FFF8EC; border: 1.5px solid #EADCC4; }
+  .mr-li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 14px; }
+  .th-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 8px; }
+  .th-note { display: flex; flex-direction: column; gap: 3px; min-height: 92px; padding: 8px 9px; border-radius: 4px 14px 14px 14px; border: 1.5px solid rgba(74,53,41,.25); box-shadow: 0 3px 0 rgba(74,53,41,.12); text-align: left; overflow: hidden; }
+  .th-note b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .th-note .th-body { font-size: 12px; color: var(--ink-soft); flex: 1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .th-note .th-date { font-size: 11px; color: var(--ink-soft); text-align: right; }
+  .th-col { width: 34px; height: 34px; border-radius: 50%; padding: 0; border: 2px solid #D8C8B0; box-shadow: none; }
+  .th-col.on { border: 3px solid #4A3529; }
   .cal-page.s-autumn .cal-inner { left: 4%; right: 4%; }
   .cal-left, .cal-right { min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 2px 2px 6px; }
   .cal-top { display: flex; align-items: center; gap: 10px; }
@@ -1028,7 +1058,7 @@
   .mg-it img { width: 26px; height: 26px; object-fit: contain; }
   .mg-it.done .grow { text-decoration: line-through; color: var(--ink-soft); }
   .mg-chk { width: 28px; height: 28px; flex-shrink: 0; border-radius: 9px; padding: 0; background: #fff; border: 2px solid #4A3529; font-weight: 700; color: #fff; }
-  .mg-it.done .mg-chk { background: #8DBF6A; }
+  .mg-it.done .mg-chk, .mg-tr.done .mg-chk { background: #8DBF6A; }
   .mg-del { padding: 2px 8px; background: none; border: none; box-shadow: none; color: var(--ink-soft); font-size: 13px; }
   .mg-add { display: flex; gap: 6px; }
   .mg-add input { flex: 1; min-width: 0; }
@@ -1119,6 +1149,7 @@ function normalize(s){
       return c; }) : [],
     events: Array.isArray(s.events) ? s.events.filter(e => e && e.id && e.date) : [],
     monthGoals: s.monthGoals && typeof s.monthGoals === "object" ? s.monthGoals : {},
+    thoughts: Array.isArray(s.thoughts) ? s.thoughts.filter(t => t && t.id) : [],
     ddays: Array.isArray(s.ddays) ? s.ddays.filter(e => e && e.id && e.date && e.title) : [],
     worship: { sets: s.worship && Array.isArray(s.worship.sets) ? s.worship.sets : [], bpm: s.worship && s.worship.bpm && typeof s.worship.bpm === "object" ? s.worship.bpm : {} },
     reels: (r => ({ posts: Array.isArray(r.posts) ? r.posts : [], followers: Array.isArray(r.followers) ? r.followers : [], board: Array.isArray(r.board) ? r.board : [], weeklyTarget: r.weeklyTarget || null,
@@ -2280,7 +2311,7 @@ function viewCalendar(){
     </div>
   </div>
   </div>
-  <div class="cal-right">${ddCardHTML()}${mgCardHTML(first)}</div>
+  <div class="cal-right">${ddCardHTML()}${mgCardHTML(first)}${thCardHTML()}</div>
   </div></div>`;
 }
 function bindCalendar(){
@@ -2288,7 +2319,7 @@ function bindCalendar(){
   document.getElementById("m-next").onclick = () => { ui.monthOffset = (ui.monthOffset || 0) + 1; render(); };
   document.querySelectorAll("[data-mday]").forEach(b => b.onclick = () => openDayDetail(b.dataset.mday));
   document.getElementById("ddy-add").onclick = () => openDdayForm(null);
-  bindMonthGoals();
+  bindMonthGoals(); bindThoughts(); mgAutoReview();
   document.querySelectorAll("[data-dd-edit]").forEach(b => b.onclick = () => openDdayForm(b.dataset.ddEdit));
   document.getElementById("ev-add").onclick = () => openEventForm(null, ui.monthOffset ? ymd(monthDays(ui.monthOffset).first) : todayStr());
 }
@@ -4131,31 +4162,138 @@ function ddCardHTML(){
 /* ============ 🌟 이달의 목표 ============ */
 function mgKey(first){ return `${first.getFullYear()}-${pad(first.getMonth() + 1)}`; }
 function mgOf(key){ const M = (state.monthGoals ||= {}); return M[key] ||= { items: [], memo: "" }; }
+// 목표 목록: 엑셀처럼 한 줄씩 쌓이는 게시판. 작성·고치기는 팝업 창에서
+const mgParse = key => { const [y, m] = key.split("-").map(Number); return { y, m }; };
+const mgLastDay = key => { const { y, m } = mgParse(key); return ymd(new Date(y, m, 0)); };
+const mgNextKey = key => { const { y, m } = mgParse(key); const d = new Date(y, m, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+const mgCanReview = key => todayStr() >= mgLastDay(key);   // 그 달 마지막 날부터 결산할 수 있어요
 function mgCardHTML(first){
-  const key = mgKey(first), g = (state.monthGoals || {})[key] || { items: [], memo: "" }, done = g.items.filter(x => x.done).length;
+  const key = mgKey(first), g = (state.monthGoals || {})[key] || { items: [] }, items = g.items || [], done = items.filter(x => x.done).length, m = first.getMonth() + 1;
+  const rv = g.review, canRv = mgCanReview(key) && items.length;
   return `<div class="card mg-card" data-mg="${key}">
-    <div class="row between"><h2 style="margin:0">🌟 ${first.getMonth() + 1}월의 목표</h2>${g.items.length ? `<span class="mg-cnt">${done} / ${g.items.length} 달성</span>` : ""}</div>
-    ${g.items.length ? `<div class="bar thin" style="margin:8px 0 4px"><i style="width:${done / g.items.length * 100}%;background:#E58BB0"></i></div>` : ""}
-    <div class="mg-list">${g.items.map(x => { const c = x.charId ? allChars().find(k => k.id === x.charId) : null;
-      return `<div class="mg-it ${x.done ? "done" : ""}"><button class="mg-chk" data-mg-chk="${x.id}" aria-label="달성 체크">${x.done ? "✓" : ""}</button>
-        ${c ? `<img src="${SP(c.id, x.done ? "done1" : "idle")}" alt="" title="${esc(c.skill)}">` : ""}<span class="grow">${esc(x.text)}</span><button class="mg-del" data-mg-del="${x.id}" aria-label="지우기">✕</button></div>`; }).join("")
-      || `<p class="muted" style="margin:6px 0">이번 달에 이루고 싶은 미션을 적어보세요.</p>`}</div>
-    <div class="mg-add"><input type="text" id="mg-in" maxlength="40" placeholder="예: 드럼 새 리듬 3개 익히기"><button class="btn-sm" id="mg-addbtn" style="background:var(--butter-pale)">＋</button></div>
-    <div class="row mg-chars">${allChars().map(c => `<button class="mg-c ${ui.mgChar === c.id ? "on" : ""}" data-mg-c="${c.id}" style="${charStyle(c)}" aria-label="${esc(c.skill)}"><img src="${SP(c.id, "idle")}" alt="">${esc(c.skill)}</button>`).join("")}</div>
-    <label for="mg-memo" style="margin-top:8px">✍️ 이번 달 다짐</label>
-    <textarea id="mg-memo" rows="2" maxlength="200" placeholder="이번 달 나에게 한마디">${esc(g.memo || "")}</textarea>
+    <div class="row between"><h2 style="margin:0">🌟 ${m}월의 목표</h2><button class="btn-sm" id="mg-write" style="background:var(--butter-pale)">✏️ 작성하기</button></div>
+    ${items.length ? `<div class="row between" style="margin-top:8px"><div class="bar thin grow" style="margin:0"><i style="width:${done / items.length * 100}%;background:#E58BB0"></i></div><span class="mg-cnt">${done} / ${items.length} 달성</span></div>` : ""}
+    ${canRv ? `<button class="mg-rv ${rv ? "done" : ""}" id="mg-review">${rv ? `📒 ${m}월 결산 완료 · 다시 보기` : `📒 ${m}월 결산하기 — 한 달을 돌아봐요`}</button>` : ""}
+    ${items.length ? `<div class="mg-table">
+      <div class="mg-tr mg-th"><span>번호</span><span>✓</span><span>목표</span><span>스킬</span><span>적은 날</span></div>
+      ${items.map((x, i) => { const c = x.charId ? allChars().find(k => k.id === x.charId) : null;
+        return `<div class="mg-tr ${x.done ? "done" : ""}" data-mg-open="${x.id}"><span class="mg-no">${i + 1}</span>
+          <span><button class="mg-chk" data-mg-chk="${x.id}" aria-label="달성 체크">${x.done ? "✓" : ""}</button></span>
+          <span class="mg-tx">${esc(x.text)}${x.carried ? ` <em class="mg-carry">이월</em>` : ""}${x.note ? `<small>${esc(x.note)}</small>` : ""}</span>
+          <span>${c ? `<img src="${SP(c.id, x.done ? "done1" : "idle")}" alt="${esc(c.skill)}" title="${esc(c.skill)}">` : `<span class="muted">-</span>`}</span>
+          <span class="muted">${x.date ? fmtMD(x.date).replace("월 ", "/").replace("일", "") : ""}</span></div>`; }).join("")}
+    </div>` : `<p class="muted" style="margin:10px 0 2px">아직 목표가 없어요. <b>✏️ 작성하기</b>를 눌러 이번 달 미션을 적어보세요.</p>`}
   </div>`;
+}
+function openGoalForm(key, id){
+  const g = mgOf(key), x = id ? g.items.find(i => i.id === id) : null; let charId = x ? x.charId || "" : "";
+  const close = openModal("", { sheet: true }), box = lastModal(), { m } = mgParse(key);
+  const draw = v => {
+    v = v || { text: x ? x.text : "", note: x ? x.note || "" : "" };
+    box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button><h2>🌟 ${m}월의 목표 ${x ? "고치기" : "작성하기"}</h2>
+      <label for="gf-t">목표 · 미션</label><input type="text" id="gf-t" maxlength="40" value="${esc(v.text)}" placeholder="예: 드럼 새 리듬 3개 익히기">
+      <label for="gf-n">메모 <span class="muted">(선택 · 왜 하고 싶은지, 어떻게 할지)</span></label><textarea id="gf-n" rows="3" maxlength="200" placeholder="예: 크리스마스 공연 전에 필인 연습">${esc(v.note)}</textarea>
+      <label>스킬 <span class="muted">(선택)</span></label>
+      <div class="row">${allChars().map(c => `<span class="chip ${c.id === charId ? "on" : ""}" data-gf-c="${c.id}" style="${c.id === charId ? `background:${c.bg}` : ""}"><img src="${SP(c.id, "idle")}" alt="" style="width:22px;height:22px;object-fit:contain;vertical-align:middle"> ${esc(c.skill)}</span>`).join("")}</div>
+      ${x ? `<label class="mg-donebox"><input type="checkbox" id="gf-done" ${x.done ? "checked" : ""}> 달성했어요 🎉</label>` : ""}
+      <div class="err" id="gf-err"></div>
+      <div class="row" style="margin-top:6px">${x ? `<button class="btn-danger" id="gf-del" style="border:2px solid #E5B3AA">✕ 삭제</button>` : ""}<button class="btn-primary grow" id="gf-save">${x ? "저장하기" : "목표 올리기"}</button></div>`;
+    const read = () => ({ text: box.querySelector("#gf-t").value, note: box.querySelector("#gf-n").value });
+    box.querySelector("[data-close]").onclick = close;
+    box.querySelectorAll("[data-gf-c]").forEach(b => b.onclick = () => { const k = read(); charId = charId === b.dataset.gfC ? "" : b.dataset.gfC; draw(k); });
+    const del = box.querySelector("#gf-del"); if (del) del.onclick = () => { if (del.dataset.armed) { g.items = g.items.filter(i => i.id !== x.id); Store.save(); close(); render(); } else { del.dataset.armed = 1; del.textContent = "한 번 더 누르면 삭제"; } };
+    box.querySelector("#gf-save").onclick = () => {
+      const f = read(); if (!f.text.trim()) { box.querySelector("#gf-err").textContent = "목표를 적어주세요."; return; }
+      const data = { text: f.text.trim(), note: f.note.trim(), charId: charId || null };
+      if (x) { Object.assign(x, data); const dn = box.querySelector("#gf-done"); if (dn) x.done = dn.checked; }
+      else g.items.push({ id: uid(), ...data, done: false, date: todayStr() });
+      Store.save(); close(); render(); toast(x ? "🌟 목표를 고쳤어요" : "🌟 목표를 올렸어요");
+    };
+    if (!x) setTimeout(() => box.querySelector("#gf-t").focus(), 60);
+  };
+  draw();
+}
+// 📒 달 마감 회고: 달성률 · 잘한 점 · 아쉬운 점 · 못 한 목표 다음 달로 옮기기
+function openMonthReview(key){
+  const g = mgOf(key), { m } = mgParse(key), items = g.items, done = items.filter(x => x.done), left = items.filter(x => !x.done), rv = g.review || {};
+  const nk = mgNextKey(key), nm = mgParse(nk).m, pct = items.length ? Math.round(done.length / items.length * 100) : 0;
+  const close = openModal("", { sheet: true }), box = lastModal();
+  const face = pct >= 80 ? ["drum", "done1", "최고의 한 달이었어!!!"] : pct >= 50 ? ["reels", "done2", "절반 넘게 해냈어. 멋져!"] : pct > 0 ? ["toon", "base", "시작한 게 대단한 거야."] : ["jp", "hi", "괜찮아. 다음 달에 다시 해보자."];
+  box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button>
+    <h2>📒 ${m}월 결산</h2>
+    <div class="mr-top"><img src="${SP(face[0], face[1])}" alt=""><div><div class="mr-pct hand">${pct}%</div><div class="muted">목표 ${items.length}개 중 <b>${done.length}개</b> 달성</div><div class="mr-say">“${face[2]}”</div></div></div>
+    ${done.length ? `<div class="mr-sec"><b>✅ 이룬 목표</b>${done.map(x => `<div class="mr-li">✓ ${esc(x.text)}</div>`).join("")}</div>` : ""}
+    ${left.length ? `<div class="mr-sec"><b>⏳ 못 한 목표</b> <span class="muted">체크하면 ${nm}월 목표로 옮겨요</span>${left.map(x => `<label class="mr-li mr-carry"><input type="checkbox" data-mr-carry="${x.id}" ${(rv.carried || []).includes(x.id) ? "checked disabled" : "checked"}> ${esc(x.text)}${(rv.carried || []).includes(x.id) ? ` <em class="mg-carry">옮김</em>` : ""}</label>`).join("")}</div>` : ""}
+    <label for="mr-good">😊 잘한 점</label><textarea id="mr-good" rows="2" maxlength="200" placeholder="이번 달 나를 칭찬할 점">${esc(rv.good || "")}</textarea>
+    <label for="mr-bad">🤔 아쉬운 점 · 다음 달에 바꿀 점</label><textarea id="mr-bad" rows="2" maxlength="200" placeholder="다음 달엔 이렇게 해볼래요">${esc(rv.next || "")}</textarea>
+    <button class="btn-primary btn-block" id="mr-save" style="margin-top:10px">${rv.ts ? "결산 고치기" : "결산 저장하기"}</button>`;
+  box.querySelector("[data-close]").onclick = close;
+  box.querySelector("#mr-save").onclick = () => {
+    const carried = [...(rv.carried || [])];
+    const ng = mgOf(nk);
+    box.querySelectorAll("[data-mr-carry]").forEach(c => { if (c.checked && !c.disabled) { const it = left.find(x => x.id === c.dataset.mrCarry); if (it) { ng.items.push({ id: uid(), text: it.text, note: it.note || "", charId: it.charId || null, done: false, date: todayStr(), carried: true }); carried.push(it.id); } } });
+    g.review = { good: box.querySelector("#mr-good").value.trim(), next: box.querySelector("#mr-bad").value.trim(), pct, carried, ts: Date.now() };
+    Store.save(); close(); render();
+    const n = carried.length - (rv.carried || []).length;
+    toast(`📒 ${m}월 결산 저장!${n > 0 ? ` 목표 ${n}개를 ${nm}월로 옮겼어요` : ""}`);
+  };
+}
+// 달이 끝났는데 결산을 안 했으면(다음 달 7일까지) 달력에 들어올 때 하루 한 번 알려줘요
+function mgAutoReview(){
+  const t = new Date(), prev = new Date(t.getFullYear(), t.getMonth() - 1, 1), cur = new Date(t.getFullYear(), t.getMonth(), 1);
+  const cand = [mgKey(cur), mgKey(prev)].find(k => mgCanReview(k) && (state.monthGoals[k] || {}).items?.length && !(state.monthGoals[k] || {}).review && (k === mgKey(cur) || t.getDate() <= 7));
+  if (!cand) return; const ann = annLoad(), ak = `mrv:${cand}:${todayStr()}`; if (ann[ak]) return; ann[ak] = 1; annSave(ann);
+  setTimeout(() => { if (ui.tab === "cal" && !document.querySelector("#modal-root .overlay")) openMonthReview(cand); }, 600);
 }
 function bindMonthGoals(){
   const card = document.querySelector(".mg-card"); if (!card) return;
-  const key = card.dataset.mg, inp = card.querySelector("#mg-in");
-  const add = () => { const t = inp.value.trim(); if (!t) { inp.focus(); return; } mgOf(key).items.push({ id: uid(), text: t, charId: ui.mgChar || null, done: false }); ui.mgChar = null; Store.save(); render(); setTimeout(() => { const i = document.getElementById("mg-in"); if (i) i.focus(); }, 30); };
-  card.querySelector("#mg-addbtn").onclick = add;
-  inp.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); add(); } };
-  card.querySelectorAll("[data-mg-c]").forEach(b => b.onclick = () => { ui.mgChar = ui.mgChar === b.dataset.mgC ? null : b.dataset.mgC; const v = inp.value; render(); const i = document.getElementById("mg-in"); if (i) { i.value = v; } });
-  card.querySelectorAll("[data-mg-chk]").forEach(b => b.onclick = () => { const it = mgOf(key).items.find(x => x.id === b.dataset.mgChk); it.done = !it.done; Store.save(); if (it.done) toast("🌟 목표 달성!"); render(); });
-  card.querySelectorAll("[data-mg-del]").forEach(b => b.onclick = () => { if (b.dataset.armed) { const g = mgOf(key); g.items = g.items.filter(x => x.id !== b.dataset.mgDel); Store.save(); render(); } else { b.dataset.armed = 1; b.textContent = "삭제?"; } });
-  const memo = card.querySelector("#mg-memo"); memo.onchange = () => { mgOf(key).memo = memo.value.trim(); Store.save(); };
+  const key = card.dataset.mg;
+  card.querySelector("#mg-write").onclick = () => openGoalForm(key);
+  const rvb = card.querySelector("#mg-review"); if (rvb) rvb.onclick = () => openMonthReview(key);
+  card.querySelectorAll("[data-mg-open]").forEach(r => r.onclick = () => openGoalForm(key, r.dataset.mgOpen));
+  card.querySelectorAll("[data-mg-chk]").forEach(b => b.onclick = e => { e.stopPropagation(); const it = mgOf(key).items.find(x => x.id === b.dataset.mgChk); it.done = !it.done; Store.save(); if (it.done) toast("🌟 목표 달성!"); render(); });
+}
+/* ============ 💭 내 생각 정리함: 바둑판 게시판 + 팝업 작성 ============ */
+const TH = () => (state.thoughts ||= []);
+const TH_COLORS = ["#FFF1C9", "#FDE1EA", "#E3F1D6", "#E2EEFB", "#EEE5FA"];
+function thCardHTML(){
+  const list = [...TH()].sort((a, b) => b.ts - a.ts);
+  return `<div class="card th-card">
+    <div class="row between"><h2 style="margin:0">💭 내 생각 정리함</h2><button class="btn-sm" id="th-write" style="background:var(--butter-pale)">✏️ 작성하기</button></div>
+    ${list.length ? `<div class="th-grid">${list.map(t => `<button class="th-note" data-th="${t.id}" style="background:${TH_COLORS[t.color || 0] || TH_COLORS[0]}">
+        <b>${esc(t.title || "제목 없음")}</b><span class="th-body">${esc((t.body || "").slice(0, 60))}</span><span class="th-date">${fmtMD(t.date)}</span></button>`).join("")}</div>`
+      : `<p class="muted" style="margin:10px 0 2px">떠오른 생각, 깨달음, 아이디어를 메모지처럼 모아두는 곳이에요.</p>`}
+  </div>`;
+}
+function openThoughtForm(id){
+  const t = id ? TH().find(x => x.id === id) : null; let color = t ? t.color || 0 : Math.floor(Math.random() * TH_COLORS.length);
+  const close = openModal("", { sheet: true }), box = lastModal();
+  const draw = v => {
+    v = v || { title: t ? t.title : "", body: t ? t.body : "" };
+    box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button><h2>💭 ${t ? "생각 고치기" : "생각 정리하기"}</h2>
+      <label for="th-t">제목</label><input type="text" id="th-t" maxlength="40" value="${esc(v.title)}" placeholder="예: 꾸준함에 대해">
+      <label for="th-b">내용</label><textarea id="th-b" rows="7" maxlength="2000" placeholder="떠오른 생각을 자유롭게 적어보세요">${esc(v.body)}</textarea>
+      <label>메모지 색</label><div class="row">${TH_COLORS.map((c, i) => `<button class="th-col ${i === color ? "on" : ""}" data-th-col="${i}" style="background:${c}" aria-label="색 ${i + 1}"></button>`).join("")}</div>
+      ${t ? `<p class="muted" style="font-size:12px;margin-top:6px">${fmtMD(t.date)}에 적음${t.edited ? ` · ${fmtMD(t.edited)} 고침` : ""}</p>` : ""}
+      <div class="err" id="th-err"></div>
+      <div class="row" style="margin-top:6px">${t ? `<button class="btn-danger" id="th-del" style="border:2px solid #E5B3AA">✕ 삭제</button>` : ""}<button class="btn-primary grow" id="th-save">${t ? "저장하기" : "정리함에 넣기"}</button></div>`;
+    const read = () => ({ title: box.querySelector("#th-t").value, body: box.querySelector("#th-b").value });
+    box.querySelector("[data-close]").onclick = close;
+    box.querySelectorAll("[data-th-col]").forEach(b => b.onclick = () => { const k = read(); color = +b.dataset.thCol; draw(k); });
+    const del = box.querySelector("#th-del"); if (del) del.onclick = () => { if (del.dataset.armed) { state.thoughts = TH().filter(x => x.id !== t.id); Store.save(); close(); render(); } else { del.dataset.armed = 1; del.textContent = "한 번 더 누르면 삭제"; } };
+    box.querySelector("#th-save").onclick = () => {
+      const f = read(); if (!f.title.trim() && !f.body.trim()) { box.querySelector("#th-err").textContent = "제목이나 내용을 적어주세요."; return; }
+      if (t) Object.assign(t, { title: f.title.trim(), body: f.body.trim(), color, edited: todayStr() });
+      else TH().push({ id: uid(), title: f.title.trim(), body: f.body.trim(), color, date: todayStr(), ts: Date.now() });
+      Store.save(); close(); render(); toast("💭 생각을 정리함에 넣었어요");
+    };
+    if (!t) setTimeout(() => box.querySelector("#th-t").focus(), 60);
+  };
+  draw();
+}
+function bindThoughts(){
+  const w = document.getElementById("th-write"); if (w) w.onclick = () => openThoughtForm(null);
+  document.querySelectorAll("[data-th]").forEach(b => b.onclick = () => openThoughtForm(b.dataset.th));
 }
 function openDdayForm(id, presetDate){
   const x = id ? DDAYS().find(d => d.id === id) : null;
