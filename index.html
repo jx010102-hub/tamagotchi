@@ -1041,11 +1041,25 @@
   .th-note .th-m { font-size: 11px; color: var(--ink-soft); }
   .th-note .th-d { font-size: 30px; line-height: 1.05; }
   .th-note .th-w { font-size: 11px; color: var(--ink-soft); }
+  /* 생각 보기: 가운데 큰 창 + 뒤는 어둡게, 왼쪽에 같은 달 글 목록 */
+  .overlay.th-ov { background: rgba(40,28,20,.55); align-items: center; justify-content: center; }
+  .modal.th-modal { width: min(980px, 92vw); max-width: none; height: min(720px, 84vh); max-height: none; padding: 18px; display: flex; flex-direction: column; }
+  .th-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; margin-top: 4px; }
+  .th-side { overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; border-right: 2px dashed #EADCC4; }
+  .th-sh { font-family: var(--hand); font-size: 18px; margin: 2px 0 4px; }
+  .th-si { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 7px 10px; border-radius: 12px; background: #FFFDF7; border: 1.5px solid #EADCC4; box-shadow: none; text-align: left; }
+  .th-si .th-sd { font-size: 11px; color: var(--ink-soft); }
+  .th-si .th-st { font-size: 14px; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .th-si.on { background: var(--th-bg); border: 2px solid #4A3529; }
+  .th-modal .th-post { display: flex; flex-direction: column; min-height: 0; margin: 0; }
+  .th-modal .th-pb { flex: 1; max-height: none; }
+  .th-nav { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 10px; }
+  @media (max-width: 700px) { .th-wrap { grid-template-columns: 1fr; } .th-side { display: none; } }
   .th-post { background: var(--th-bg); border-radius: 6px 18px 18px 18px; padding: 14px 16px 18px; margin-top: 4px; border: 1.5px solid rgba(74,53,41,.2); }
   .th-ph { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; margin-right: 30px; }
   .th-edit { font-size: 12px; padding: 3px 10px; background: rgba(255,255,255,.7); }
   .th-pt { margin: 10px 0 8px; font-size: 22px; }
-  .th-pb { font-size: 16px; line-height: 1.7; white-space: normal; word-break: break-word; max-height: 55vh; overflow: auto; }
+  .th-pb { font-size: 17px; line-height: 1.8; white-space: normal; word-break: break-word; max-height: 55vh; overflow: auto; }
   .th-col { width: 34px; height: 34px; border-radius: 50%; padding: 0; border: 2px solid #D8C8B0; box-shadow: none; }
   .th-col.on { border: 3px solid #4A3529; }
   .cal-page.s-autumn .cal-inner { left: 4%; right: 4%; }
@@ -4247,7 +4261,8 @@ function openMonthReview(key){
 // 달이 끝났는데 결산을 안 했으면(다음 달 7일까지) 달력에 들어올 때 하루 한 번 알려줘요
 function mgAutoReview(){
   const t = new Date(), prev = new Date(t.getFullYear(), t.getMonth() - 1, 1), cur = new Date(t.getFullYear(), t.getMonth(), 1);
-  const cand = [mgKey(cur), mgKey(prev)].find(k => mgCanReview(k) && (state.monthGoals[k] || {}).items?.length && !(state.monthGoals[k] || {}).review && (k === mgKey(cur) || t.getDate() <= 7));
+  const MG = state.monthGoals || {};
+  const cand = [mgKey(cur), mgKey(prev)].find(k => mgCanReview(k) && (MG[k] || {}).items?.length && !(MG[k] || {}).review && (k === mgKey(cur) || t.getDate() <= 7));
   if (!cand) return; const ann = annLoad(), ak = `mrv:${cand}:${todayStr()}`; if (ann[ak]) return; ann[ak] = 1; annSave(ann);
   setTimeout(() => { if (ui.tab === "cal" && !document.querySelector("#modal-root .overlay")) openMonthReview(cand); }, 600);
 }
@@ -4275,16 +4290,39 @@ function thCardHTML(first){
 }
 // 게시물처럼 읽기 → 작은 '수정하기'를 눌러야 고칠 수 있어요
 function openThoughtView(id){
-  const t = TH().find(x => x.id === id); if (!t) return;
-  const close = openModal("", { sheet: true }), box = lastModal(), d = parseYmd(t.date);
-  box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button>
-    <div class="th-post" style="--th-bg:${TH_COLORS[t.color || 0] || TH_COLORS[0]}">
-      <div class="th-ph"><span class="muted">💭 ${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[(d.getDay() + 6) % 7]})${t.edited ? ` · ${fmtMD(t.edited)} 고침` : ""}</span><button class="btn-sm th-edit" id="th-edit">✎ 수정하기</button></div>
-      <h2 class="th-pt">${esc(t.title || "제목 없음")}</h2>
-      <div class="th-pb">${esc(t.body || "").replace(/\n/g, "<br>") || `<span class="muted">내용이 없어요</span>`}</div>
-    </div>`;
-  box.querySelector("[data-close]").onclick = close;
-  box.querySelector("#th-edit").onclick = () => { close(); openThoughtForm(t.id); };
+  const t0 = TH().find(x => x.id === id); if (!t0) return;
+  // 같은 달 생각들을 최신순으로: 옆 목록에서 고르거나 ◀ ▶ · 옆으로 밀어서 넘겨요
+  const list = TH().filter(t => (t.date || "").slice(0, 7) === (t0.date || "").slice(0, 7)).sort((a, b) => b.ts - a.ts);
+  let i = Math.max(0, list.findIndex(t => t.id === id));
+  const close = openModal("", { bare: true }), box = lastModal(); box.classList.add("th-modal"); box.parentElement.classList.add("th-ov");
+  const draw = () => {
+    const t = list[i], d = parseYmd(t.date), m = d.getMonth() + 1;
+    box.innerHTML = `<button class="close-x" data-close aria-label="닫기">✕</button>
+      <div class="th-wrap">
+        <aside class="th-side"><div class="th-sh">💭 ${m}월 생각 <b>${list.length}</b></div>
+          ${list.map((x, k) => { const xd = parseYmd(x.date); return `<button class="th-si ${k === i ? "on" : ""}" data-th-go="${k}" style="--th-bg:${TH_COLORS[x.color || 0] || TH_COLORS[0]}"><span class="th-sd">${xd.getMonth() + 1}/${xd.getDate()}</span><span class="th-st">${esc(x.title || "제목 없음")}</span></button>`; }).join("")}</aside>
+        <article class="th-post" style="--th-bg:${TH_COLORS[t.color || 0] || TH_COLORS[0]}">
+          <div class="th-ph"><span class="muted">💭 ${m}월 ${d.getDate()}일 (${DOW[(d.getDay() + 6) % 7]})${t.edited ? ` · ${fmtMD(t.edited)} 고침` : ""}</span><button class="btn-sm th-edit" id="th-edit">✎ 수정하기</button></div>
+          <h2 class="th-pt">${esc(t.title || "제목 없음")}</h2>
+          <div class="th-pb">${esc(t.body || "").replace(/\n/g, "<br>") || `<span class="muted">내용이 없어요</span>`}</div>
+          <div class="th-nav"><button class="tt-arrow" id="th-prev" aria-label="이전 글" ${i <= 0 ? "disabled" : ""}>◀</button><span class="muted">${i + 1} / ${list.length}</span><button class="tt-arrow" id="th-next" aria-label="다음 글" ${i >= list.length - 1 ? "disabled" : ""}>▶</button></div>
+        </article>
+      </div>`;
+    box.querySelector("[data-close]").onclick = close;
+    box.querySelector("#th-edit").onclick = () => { close(); openThoughtForm(t.id); };
+    box.querySelector("#th-prev").onclick = () => go(-1);
+    box.querySelector("#th-next").onclick = () => go(1);
+    box.querySelectorAll("[data-th-go]").forEach(b => b.onclick = () => { i = +b.dataset.thGo; draw(); });
+    const on = box.querySelector(".th-si.on"); if (on) on.scrollIntoView({ block: "nearest" });
+  };
+  const go = k => { const n = i + k; if (n < 0 || n >= list.length) return; i = n; draw(); };
+  // 옆으로 밀어서 넘기기
+  let sx = null, sy = null;
+  box.addEventListener("touchstart", e => { if (e.target.closest(".th-side")) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  box.addEventListener("touchend", e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1); });
+  const key = e => { if (!document.body.contains(box)) { document.removeEventListener("keydown", key); return; } if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", key);
+  draw();
 }
 function openThoughtForm(id){
   const t = id ? TH().find(x => x.id === id) : null; let color = t ? t.color || 0 : Math.floor(Math.random() * TH_COLORS.length);
